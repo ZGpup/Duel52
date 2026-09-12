@@ -635,6 +635,87 @@ Superseded by F4.5 and kept because it is what motivated the fix, and because
 
 ---
 
+## How far from optimal
+
+The first numbers from `PLAN.md` §6a. Both are **lower bounds** and neither is a trained best
+response — read the second entry before quoting the first.
+
+### F6.1: the 32-core model gets about a third as much from search as the lineage it replaced
+
+`F4.4` measured Elo per 4x step in simulations, each net played against itself, and concluded
+that "better weights did not buy more search": gen016 and gen022 each converted `@64 -> @256`
+into about +140 Elo, and every step landed inside the other net's interval. Run on
+`32c-24h-best`, the same measurement gives something else entirely.
+
+| 4x step, net against itself | gen016 | gen022 | **32c-24h-best** |
+|---|---:|---:|---:|
+| `@64` to `@256` | +141 | +144 | **+53** |
+
+400 games, seed 90001, `--variant split --encoding-slots 21`. The 32c reading is 0.5763 ±
+0.0484, an Elo interval of roughly [+20, +87], which does not reach either older figure.
+
+The doubling sweep behind it, same conditions:
+
+| step | score | Elo |
+|---|---:|---:|
+| `@64` to `@128` | 0.5112 ± 0.0488 | +8 |
+| `@64` to `@128`, second seed (70001) | 0.5463 ± 0.0486 | +32 |
+| `@128` to `@256` | 0.5850 ± 0.0483 | +60 |
+| `@256` to `@512` | 0.5550 ± 0.0486 | +38 |
+| `@64` to `@512`, measured directly | 0.6512 ± 0.0466 | **+108** |
+
+The last row is the check that makes the rest trustworthy: composing the three doublings
+gives +106 against a directly measured +108. Two routes agreeing to 2 Elo means the Elo model
+holds across the range and no single row is carrying the result.
+
+So **8x the search buys this net +108, where 4x bought the older nets +141.** That is the
+finding. What it is *not*, yet, is evidence of search fusion. The `@64 -> @128` step reads +20
+pooled over both seeds and its interval still covers zero, which is suggestive of a knee at low
+budgets — but a single seed read +8 and the reseed read +32, so anyone quoting "more search
+buys nothing" off the first of those is quoting a draw. The honest statement is that returns
+have fallen by roughly 3x, not that they have stopped.
+
+Two confounds worth naming. This is a different architecture (lane `128 x 6` against F4.4's
+flat `128 x 3`) and a far longer training run, so "the lane trunk saturates sooner" and "24
+hours of training moves the policy closer to what its own search would find" both predict this
+and are not separated here. Either way the practical consequence is the same: **F4.4's
+"search is still paying at 4096" was established on the flat lineage and should not be assumed
+for this one**, and the teacher-search budget deserves re-measuring before the next long run
+inherits 256 by default.
+
+### F6.2: lower bounds on exploitability, and why they are only bounds
+
+Any agent that beats σ witnesses σ's exploitability: if X scores `w` against σ over
+seat-balanced colour-paired deals then `ε(σ) ≥ 2·(w − 0.5)`, because ε is a maximum over all
+strategies and X is one of them. Free, sound, and much weaker than a real best response.
+
+| σ | best witness available | `ε(σ) ≥` |
+|---|---|---:|
+| `32c-24h-best@64` | `32c@512` | **0.302** ± 0.093 |
+| `32c-24h-best@128` | `32c@256` | **0.170** ± 0.097 |
+| `32c-24h-best@256` | `32c@512` | **0.110** ± 0.097 |
+| `lane-gen032@256` | `32c@64` | **0.297** ± 0.093 |
+| `gen031@256` | `lane-gen032@256` (F4.8) | **0.448** |
+| `runs/sixth` best@256 | `lane-gen032@256` (F4.8) | **0.740** |
+
+Control: `32c@256` against itself scores 0.4863 ± 0.0488, ε̂ = −0.027 ± 0.098, covering zero.
+Calibration at the other end: `32c@64` beats `random` and `greedy` 1.0000 over 200 games each,
+ε̂ = 1.000 for both.
+
+⚠️ **These rows are not comparable with each other and the table must not be read as a trend.**
+Each uses whatever witness was available, and a bound is only as good as its witness: `gen031`
+looks worse than `lane-gen032` here because a stronger agent happened to be pointed at it. The
+one internally comparable slice is the 2x-witness column of F6.1's sweep — 0.058 / 0.170 /
+0.110 at 64 / 128 / 256 — which shows no decline with search depth but rests on intervals of
+±0.10 and cannot establish one either way.
+
+What the table *does* establish is that the current champion is exploitable by at least 0.11 at
+its usual budget, which is a long way from an equilibrium, and that `FINDINGS.md`'s discipline
+of saying "what the strongest available agent does" rather than "what optimal play is" remains
+the correct one.
+
+---
+
 ## What none of this can tell us
 
 - **These are three agents from one lineage**, each warm started from the last, all on a
@@ -661,6 +742,37 @@ Superseded by F4.5 and kept because it is what motivated the fix, and because
 ## Things we got wrong
 
 Kept so nobody re-derives the superseded version.
+
+**`cargo test` was green while the trainer ran months-old code, and the result looked like a
+finding.** `PLAN.md` §6a's best-response mode has to drop the frozen opponent's decisions from
+the training targets, and `engine/tests/selfplay.rs` has a named test asserting exactly that. It
+passed. So did the other 420. The trainer meanwhile spent two generations fitting the opponent's
+decisions as well as its own, because Python reaches the engine through a PyO3 extension
+installed by a **separate** `maturin develop` step that `cargo build` does not run.
+
+It could not crash. The samples it should have dropped carry `policy_target = 0`, so the policy
+loss masked them correctly and only the **value** head saw them, learning a blend of "how good
+is this for me against σ" and "how good is this for σ against me". ε̂ read −0.037 then −0.073:
+small, negative, plausible. The tell was arithmetic — the buffer held 34,551 samples where the
+seat filter plus `sample_stride = 2` should have given ~15,000 — and the confirmation was
+`duel52 shard` and `duel52._engine.replay_shard` reporting different sample counts for the same
+file. That disagreement is the signature; `CLAUDE.md` now carries it, and
+`TrainingLoop._check_seat_filter` is the tripwire.
+
+**A trained best response against a frozen opponent got *worse*, twice, and the exploration
+settings were most of the reason.** With the extension fixed, ε̂ read −0.1334 then −0.1366 —
+the response settling ~13.5 points below the strategy it started from. Three causes, only one
+of which is interesting. The learner's own training games came in at **31% wins**, because
+Dirichlet noise, temperature sampling and capping 75% of moves to 32 simulations are calibrated
+for self-play where *both* sides carry them, and against a fixed unhandicapped σ they simply
+make the learner weaker. 127 gradient steps is not enough to specialise a 24-hour-converged net
+before forgetting outruns it. And the one that matters: **`netmcts` uses the learner's own
+network at both seats inside the tree**, so the policy targets describe good generic play rather
+than play that beats σ, and the only σ-specific signal in the whole loop is the value head —
+the same channel the bug above was corrupting. A best response that does not model its opponent
+inside its own search is not really best-responding, and the CS230 paper this was modelled on
+says so explicitly: its MCTS has the opponent play from the policy net. That is the fix, and it
+is an engine change rather than a config one.
 
 **Two strategic nulls were nulls about the agents, not the game.** Hand size at the seam was
 recorded as "unsupported, effect bounded under ±0.2 cards" for a whole phase. It was wrong, and

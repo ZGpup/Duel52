@@ -357,9 +357,39 @@ Two instruments, in order of cost:
 Until one of these exists, `FINDINGS.md` should keep saying "what the strongest available
 agent does" and not "what optimal play is", which is the discipline it currently holds.
 
-### 6a. Exploitability by trained best response — **started 2026-09-11**
+### 6a. Exploitability by trained best response — **built 2026-09-12, and it does not work yet**
 
-**Status: in progress on `best-response-exploitability`.** The first of §6's two instruments.
+**Status: the machinery is built and tested; the instrument it was built for does not produce
+a usable bound, and the reason is structural.** `FINDINGS.md` F6.1 and F6.2 are what the night
+actually produced, via a fallback. Read "Things we got wrong" there before re-running any of
+this.
+
+**What is built and worth keeping.** `duel52 selfplay --opponent <spec>` trains against a
+frozen σ, with σ's decisions recorded so the trajectory replays and dropped from the targets by
+seat; `[br]` in a training config turns the gate into a measurement and the panel off. The
+shard format did not move. 421 Rust tests, 129 Python.
+
+**Why it does not work.** Two generations of a warm-started run read ε̂ = −0.1334 then −0.1366:
+the trained response settles *below* the strategy it started from. The decisive cause is that
+**`netmcts` uses the learner's own network at both seats inside the search tree**, so the
+policy targets describe good generic play rather than play that beats σ, and the only
+σ-specific signal reaching the network is the value head. Two lesser causes compound it: the
+learner's self-play exploration settings handicap it against an unhandicapped σ (31% wins in
+its own training games), and ~127 gradient steps cannot specialise a 24-hour-converged net
+before forgetting outruns the specialisation.
+
+**The fix, when this is picked up again**, is to model σ inside the search: at opponent nodes,
+sample from σ's policy rather than from the learner's. That is what the CS230 paper this was
+modelled on actually does, and it is an engine change in `net_mcts.rs` rather than a config
+one. Do that before spending another night on the training half — nothing in the config space
+reaches it.
+
+**What produced numbers instead: witness bounds.** Any agent beating σ witnesses σ's
+exploitability, so `ε(σ) ≥ 2·(w − 0.5)` for any X that scores `w` against it. No training, no
+tuning, sound. Using the same network at double the simulations as the witness turns it into a
+sweep over search depth, which is where F6.1 came from. `runs/witness.csv` is the corpus.
+
+The rest of this section is the design, kept because the machinery is kept.
 
 Train a network against a **frozen** opponent σ and report how far it can push the score.
 Against a fixed σ there is no moving target, so the gate and the reference panel both go away
