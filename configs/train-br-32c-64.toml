@@ -134,7 +134,7 @@ games = 300
 
 [run]
 generations = 20
-hours = 2.0
+hours = 1.8
 
 # A fresh ten million. runs/fifth holds 4,000,000+ and the 32-core run holds more; a
 # collision would silently re-deal games the starting checkpoint has already trained on.

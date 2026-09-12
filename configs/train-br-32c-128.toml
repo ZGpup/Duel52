@@ -64,7 +64,7 @@ games = 300
 
 [run]
 generations = 20
-hours = 2.0
+hours = 1.8
 seed = 11000000
 threads = 0
 eval_batch = 4
