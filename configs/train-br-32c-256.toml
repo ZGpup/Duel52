@@ -29,7 +29,7 @@ blocks = 6
 value_hidden = 128
 
 [selfplay]
-games = 320
+games = 180
 sims = 256
 c_puct = 1.25
 full_search_fraction = 0.25
@@ -43,14 +43,14 @@ temperature_decisions = 24
 device = "auto"
 batch_size = 512
 lane_augment = false
-epochs_per_generation = 1.0
+epochs_per_generation = 3.0
 steps_per_generation = 600
 lr = 1.0e-3
 lr_schedule = [[0, 1.0], [5, 0.25]]
 weight_decay = 1.0e-4
 value_weight = 1.0
 grad_clip = 1.0
-sample_stride = 2
+sample_stride = 1
 buffer_generations = 10
 buffer_samples = 400000
 holdout_samples = 4000
@@ -68,7 +68,7 @@ games = 300
 
 [run]
 generations = 20
-hours = 1.8
+hours = 1.5
 seed = 12000000
 threads = 0
 eval_batch = 4

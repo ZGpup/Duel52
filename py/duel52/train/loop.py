@@ -218,6 +218,10 @@ class TrainingLoop:
         #: means the candidate lost to σ — worse than the strategy it started from, and never
         #: something to carry forward as the run's best.
         self.best_epsilon = 0.0
+        #: The checkpoint that achieved :attr:`best_epsilon`. Separate from ``best.d52nn``
+        #: because in a best-response run those are two different jobs — see the promotion
+        #: block. This is the one the final measurement should be run against.
+        self.most_exploitative = self.checkpoints / "most-exploitative.d52nn"
 
         if resume and self.log_path.exists():
             self.history = [json.loads(line) for line in self.log_path.read_text().splitlines() if line.strip()]
@@ -355,6 +359,11 @@ class TrainingLoop:
             )
             epsilon = 2.0 * (m.score - 0.5)
             say(f"  baseline    vs σ {m} · ε̂ {epsilon:+.4f} ± {2.0 * m.ci95:.4f}")
+            # Seeded with the warm start so the high-water mark always names a real file. If
+            # no generation ever beats ε̂ = 0, the most exploitative response found *is* the
+            # starting checkpoint, and the final measurement should say so rather than fall
+            # back to whatever the last generation happened to leave behind.
+            shutil.copyfile(self.best, self.most_exploitative)
             if abs(epsilon) > 4.0 * m.ci95 + 0.02:
                 say(
                     f"  ⚠️  the starting checkpoint is not at parity with σ (ε̂ {epsilon:+.4f}). "
@@ -385,6 +394,45 @@ class TrainingLoop:
 
     # ------------------------------------------------------------------- holdout --
 
+    def _check_seat_filter(self, gen: Generation) -> None:
+        """Assert the extension actually dropped σ's decisions — ``PLAN.md`` §6a.
+
+        **This exists because it failed silently once.** The rules live in Rust and reach
+        Python through a PyO3 extension that is built by a *separate* step (``maturin
+        develop``), so ``cargo build`` + ``cargo test`` can both be green while the trainer
+        is running months-old replay code. That is what happened on 2026-09-12: the engine
+        had the seat filter, every Rust test passed, and the trainer spent two generations
+        fitting its value head to σ's positions as well as its own.
+
+        Nothing crashed, and nothing could have. σ's samples carry ``policy_target = 0``, so
+        the policy loss masked them correctly; only the *value* head saw them, and it simply
+        learned a blend of "how good is this for me against σ" and "how good is this for σ
+        against me". The value channel is the only route by which this run learns to exploit
+        anything, so the one mechanism the experiment depends on was quietly averaged away.
+        ε̂ read −0.037 then −0.073, which looks exactly like a real finding.
+
+        The check is arithmetic rather than a version comparison: a best-response shard's
+        kept samples must be well under the decisions it holds, because the learner owns
+        about half of them and ``sample_stride`` thins from there. A stale extension returns
+        every decision and trips this immediately.
+        """
+        kept, stride = gen.samples, self.config.train.sample_stride
+        shard_decisions = gen.recorded_samples
+        # The learner owns ~half the decisions; anything above 70% of them means no seat
+        # filtering happened at all. Deliberately loose — a tripwire for a stale build, not a
+        # unit test, and the Rust suite already pins the exact count.
+        ceiling = 0.70 / max(stride, 1)
+        if shard_decisions and kept > ceiling * shard_decisions:
+            raise RuntimeError(
+                f"best-response mode is on, but the replay kept {kept:,} of "
+                f"{shard_decisions:,} decisions ({kept / shard_decisions:.0%}) — the learner "
+                f"owns about half of them, so σ's are not being filtered out.\n"
+                f"The PyO3 extension is almost certainly stale: run\n"
+                f"    .venv/bin/maturin develop --release\n"
+                f"`cargo test` does not cover this path — see PLAN.md §6a."
+            )
+        say(f"  seat filter {kept:,} learner samples kept (stride {stride}) — σ's decisions dropped")
+
     def _replay_into_buffer(self, path: Path, generation: int) -> Generation:
         """Replay a shard into the training buffer, carving the fixed holdout off the front
         of generation 1's.
@@ -398,9 +446,14 @@ class TrainingLoop:
         cfg = self.config.train
         want = cfg.holdout_samples
         if want <= 0 or generation != cfg.holdout_generation:
-            return self.buffer.add(path, generation)
+            gen = self.buffer.add(path, generation)
+            if self.br:
+                self._check_seat_filter(gen)
+            return gen
 
         full = load_generation(path, generation, stride=cfg.sample_stride, threads=self.config.run.threads)
+        if self.br:
+            self._check_seat_filter(full)
         keep = min(want, full.samples // 2)  # never hold out more than half a generation
         if keep < want:
             say(f"  holdout     {full.samples:,} samples in the shard; holding out {keep:,} rather than {want:,}")
@@ -637,7 +690,7 @@ class TrainingLoop:
             why = (
                 f"ε̂ {epsilon:+.4f} ± {epsilon_ci:.4f} vs best-ever {self.best_epsilon:+.4f}"
             )
-            verdict = "KEPT" if promoted else "ROLLED BACK"
+            verdict = "NEW BEST" if promoted else "no record, still training"
             say(f"  exploit     candidate vs σ {mirror} · {why} → {verdict}")
             if promoted:
                 self.best_epsilon = epsilon
@@ -649,7 +702,26 @@ class TrainingLoop:
             verdict = "PROMOTED" if promoted else "REFUSED"
             say(f"  gate        candidate vs best {mirror} · {why} → {verdict}")
 
-        if promoted:
+        if self.br:
+            # **A best-response run always advances, and that is not the gate being lax.**
+            #
+            # The gate rolls back because in self-play a weak candidate becomes the next
+            # generation's *teacher* — it generates the data everything after it learns from.
+            # Against a frozen opponent that mechanism does not exist: the data comes from
+            # playing σ, and a candidate at ε̂ = −0.03 is not poisoned, only not yet better.
+            # Rolling it back would reset the weights to σ every generation, so the run would
+            # re-fit from σ on a growing buffer instead of accumulating gradient steps — and,
+            # worse, would keep generating self-play from σ's policy, which is exactly the
+            # region the exploit is *not* in.
+            #
+            # So the two roles are split: `best.d52nn` is the live learner and always moves,
+            # and `most-exploitative.d52nn` is the high-water mark that the run's headline
+            # number is measured on.
+            shutil.copyfile(candidate, self.best)
+            if promoted:
+                shutil.copyfile(candidate, self.most_exploitative)
+            self.refusals = 0
+        elif promoted:
             shutil.copyfile(candidate, self.best)
             for name, score in reference.items():
                 self.reference_best[name] = max(self.reference_best.get(name, score), score)

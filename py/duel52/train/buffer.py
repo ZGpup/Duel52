@@ -119,6 +119,13 @@ class Generation:
     #: empty. See ``TrainingSet::policy_target`` in ``engine/src/selfplay.rs``.
     policy_target: np.ndarray
     header: dict[str, str]
+    #: Decisions the shard *holds*, before thinning and before best-response mode drops σ's
+    #: seat; ``samples`` is what survived. Equal only for an unthinned self-play shard. The
+    #: ratio is what ``TrainingLoop._check_seat_filter`` reads to catch a stale extension.
+    #:
+    #: Defaulted, and last, so that a ``Generation`` built by hand in a test does not have to
+    #: supply it — those slice and re-assemble rows and have no shard behind them.
+    recorded_samples: int = 0
 
     @property
     def rules_hash(self) -> str | None:
@@ -201,6 +208,7 @@ def load_generation(path: str | Path, generation: int, *, stride: int = 1, threa
         path=Path(path),
         games=int(d["games"]),
         samples=int(d["samples"]),
+        recorded_samples=int(d["recorded_samples"]),
         obs_dim=int(d["obs_dim"]),
         action_dim=int(d["action_dim"]),
         obs_offset=u32("obs_offset"),

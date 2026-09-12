@@ -59,16 +59,15 @@ blocks = 6
 value_hidden = 128
 
 [selfplay]
-# ~12.5 minutes at the 0.8 games/sec measured on this laptop for σ@64 (8 threads,
-# --eval-batch 4, learner capped to a mean of 88 simulations). The measurement below adds
-# ~5, so a generation is ~18 minutes and `hours` buys 6 to 7.
+# ~13 minutes at the **0.5 games/sec measured in the run this config replaced** — not the
+# 0.8 a 32-game timing test suggested, which was too small a sample to have warmed up. The
+# measurement below adds ~3, so a generation is ~16 minutes and `hours` buys 5 to 6.
 #
 # ⚠️ **The learner's decisions are half of these games, not all of them.** σ's moves are
-# recorded so the trajectory replays, then dropped from the targets by seat, so 600 games is
-# ~19k training samples at `sample_stride = 2` rather than ~39k. The self-play line's
-# "policy targets (12.5% of samples)" is `full_search_fraction` × the learner's half, and is
-# not misconfigured.
-games = 600
+# recorded so the trajectory replays, then dropped from the targets by seat, so 400 games is
+# ~26k training samples rather than ~52k. The self-play line's "policy targets (12.5% of
+# samples)" is `full_search_fraction` × the learner's half, and is not misconfigured.
+games = 400
 
 sims = 256
 c_puct = 1.25
@@ -87,7 +86,16 @@ device = "auto"
 batch_size = 512
 lane_augment = false              # exactly the identity on an equivariant trunk
 
-epochs_per_generation = 1.0
+# **3.0, not the 0.9 every self-play config here uses, and it is the seat filter that makes
+# the difference.** The learner owns only about half a best-response game's decisions, so a
+# generation of this size yields ~22k samples against a self-play run's ~85k. At 0.9 epochs
+# that was **67 gradient steps** — measured, in the run this replaced — which is enough to
+# perturb a 24-hour-converged net and nowhere near enough to specialise it. ε̂ went
+# −0.037 then −0.073: the shape of too little training rather than of none.
+#
+# Nearly free: fitting is 1–2 seconds of a ~16-minute generation, so this is the one knob
+# here that buys signal without costing clock. `steps_per_generation` still caps it.
+epochs_per_generation = 3.0
 steps_per_generation = 600
 
 # **1e-3 rather than the 2e-3 every other config here uses, and it is a judgement call.**
@@ -101,7 +109,13 @@ weight_decay = 1.0e-4
 value_weight = 1.0
 grad_clip = 1.0
 
-sample_stride = 2
+# **1, where a self-play run uses 2.** Thinning exists because consecutive decisions in one
+# game are highly correlated — the board barely moves between two of the three actions in a
+# turn. Best-response mode already drops σ's seat, so consecutive *kept* samples sit a whole
+# turn apart rather than an action apart, and most of the correlation the stride defends
+# against has been removed by the filter already. Thinning again halves an already-small
+# buffer for very little decorrelation.
+sample_stride = 1
 
 # **Longer than a self-play run's, deliberately.** Self-play windows its buffer because the
 # opponent distribution shifts underneath it — keeping generation 1 forever teaches the
@@ -134,7 +148,7 @@ games = 300
 
 [run]
 generations = 20
-hours = 1.8
+hours = 1.5
 
 # A fresh ten million. runs/fifth holds 4,000,000+ and the 32-core run holds more; a
 # collision would silently re-deal games the starting checkpoint has already trained on.

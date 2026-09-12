@@ -610,6 +610,9 @@ def test_the_holdout_is_carved_off_the_front_and_never_reaches_the_buffer(shard)
     loop.config = config
     loop.holdout = None
     loop.buffer = ReplayBuffer(max_generations=4, max_samples=10**6, stride=1)
+    # Ordinary self-play. `_replay_into_buffer` checks the best-response seat filter when
+    # this is set, and the shard here has both seats in it.
+    loop.br = None
 
     trained_on = loop._replay_into_buffer(shard, HOLDOUT_GENERATION)
     assert loop.holdout.samples == keep
