@@ -1,0 +1,71 @@
+# `PLAN.md` §6a — exploitability of `32c-24h-best` at **128** simulations.
+#
+#   .venv/bin/python -m duel52.train run --config configs/train-br-32c-128.toml \
+#       --run-dir runs/br-32c-128 --init-from models/duel52-32c-24h-best.d52nn
+#
+# **`configs/train-br-32c-64.toml` is the one with the reasoning in it.** Read that first.
+# This file is the same experiment at σ's next search budget, and differs in exactly three
+# numbers: `br.opponent`, `br.sims`, and `selfplay.games`.
+#
+# `selfplay.games` moves because σ's half of every game costs twice what it does at 64, so
+# holding the game count fixed would buy a longer generation rather than more of them. A
+# best-response run is judged on whether ε̂ is still climbing when the clock runs out, so
+# generations are worth more here than samples-per-generation. 450 games keeps self-play at
+# roughly the same ~12 minutes the @64 run spends.
+
+[game]
+variant = "split"
+encoding_slots = 21
+stalemate_value = 0.0
+
+[net]
+arch = "lane"
+width = 128
+blocks = 6
+value_hidden = 128
+
+[selfplay]
+games = 450
+sims = 256
+c_puct = 1.25
+full_search_fraction = 0.25
+cap_sims = 32
+dirichlet_alpha = 0.3
+dirichlet_weight = 0.25
+temperature = 1.0
+temperature_decisions = 24
+
+[train]
+device = "auto"
+batch_size = 512
+lane_augment = false
+epochs_per_generation = 1.0
+steps_per_generation = 600
+lr = 1.0e-3
+lr_schedule = [[0, 1.0], [5, 0.25]]
+weight_decay = 1.0e-4
+value_weight = 1.0
+grad_clip = 1.0
+sample_stride = 2
+buffer_generations = 10
+buffer_samples = 400000
+holdout_samples = 4000
+
+[gate]
+games = 0
+reference = []
+reference_games = 0
+max_consecutive_refusals = 99
+
+[br]
+opponent = "netmcts:models/duel52-32c-24h-best.d52nn@128"
+sims = 128
+games = 300
+
+[run]
+generations = 20
+hours = 2.0
+seed = 11000000
+threads = 0
+eval_batch = 4
+engine = "./target/release/duel52"

@@ -1,0 +1,149 @@
+# `PLAN.md` §6a — exploitability of `32c-24h-best` at **64** simulations.
+#
+#   .venv/bin/python -m duel52.train run --config configs/train-br-32c-64.toml \
+#       --run-dir runs/br-32c-64 --init-from models/duel52-32c-24h-best.d52nn
+#
+# This is not a self-play run and it does not produce an agent anybody should play. It trains
+# a network against a **frozen** opponent in order to find out how badly that opponent can be
+# beaten, and the answer — ε̂ = 2·(w − 0.5) — is the only output that matters. `best.d52nn`
+# here is "the most exploitative response found so far", not "the strongest agent".
+#
+# ⚠️ **Read `epsilon` in the log, not `gate_score`.** The `gate_*` keys are reused for the
+# measurement against σ, so `gate_score` is the candidate's score against σ rather than
+# against the incumbent, and `promoted` means "this response exploits σ better than any
+# earlier one" rather than "this is a better player".
+#
+# # Why 64, and why there are three of these files
+#
+# `32c-24h-best@64`, `@128` and `@256` are three different **strategies**, not one strategy
+# measured three ways. The question this sweep asks is whether more search brings the agent
+# closer to optimal or merely makes it stronger against opponents like itself — and in a
+# determinized search those are genuinely different things. Strategy fusion lets a deeper
+# search sharpen a *fused* strategy, one that implicitly assumes it will know which world it
+# is in, without that strategy becoming any harder to exploit. A flat ε̂ across 64 → 256 would
+# be a result, not a null.
+#
+# # The three [ASSUMED] choices, all reversible
+#
+# 1. **Warm-started from σ itself** (`--init-from models/duel52-32c-24h-best.d52nn`). The
+#    learner begins as σ, so generation 0 sits at ε̂ = 0 by construction and the curve reads
+#    as improvement-from-parity. `_measure_baseline` checks exactly that before the first
+#    generation and warns if it does not hold, because at that point a non-zero ε̂ can only be
+#    a wiring bug. The cost is that the response inherits σ's blind spots: it finds exploits
+#    reachable from σ's basin, not all exploits, so **ε̂ is conservative**.
+# 2. **`br.sims` matches σ's budget.** See `BrSettings`' docstring. Matching is what makes the
+#    sweep a question about the strategies rather than about the instrument.
+# 3. **`random` and `greedy` are calibrated separately** before any of this is believed. A
+#    response that cannot drive ε̂ near 1.0 against `random` is a broken instrument.
+#
+# # What ε̂ means when it arrives
+#
+# It is a **lower bound**. An approximate best response under-exploits, so this can prove "σ
+# is at least this exploitable" and never "σ is close to optimal". Useful anyway: every
+# head-to-head already in `models/README.md` is such a bound for free — `lane-gen032` beating
+# `gen031` 0.7238 puts ε(gen031) ≥ 0.45 — and the whole of §6 is a question about how far
+# from optimal the lineage is, which only the *lower* bound can answer.
+
+[game]
+variant = "split"
+encoding_slots = 21               # FINDINGS.md F3.1; also fixes lane_obs 1390 / lane_action 727
+stalemate_value = 0.0             # FINDINGS.md F3.6
+
+[net]
+# Pinned to `32c-24h-best`'s trunk, because `--init-from` refuses anything else by tensor
+# name. `python -m duel52.nn inspect models/duel52-32c-24h-best.d52nn --encoding-slots 21`
+# prints these: lane, 128x6, 604,005 parameters.
+arch = "lane"
+width = 128
+blocks = 6
+value_hidden = 128
+
+[selfplay]
+# ~12.5 minutes at the 0.8 games/sec measured on this laptop for σ@64 (8 threads,
+# --eval-batch 4, learner capped to a mean of 88 simulations). The measurement below adds
+# ~5, so a generation is ~18 minutes and `hours` buys 6 to 7.
+#
+# ⚠️ **The learner's decisions are half of these games, not all of them.** σ's moves are
+# recorded so the trajectory replays, then dropped from the targets by seat, so 600 games is
+# ~19k training samples at `sample_stride = 2` rather than ~39k. The self-play line's
+# "policy targets (12.5% of samples)" is `full_search_fraction` × the learner's half, and is
+# not misconfigured.
+games = 600
+
+sims = 256
+c_puct = 1.25
+full_search_fraction = 0.25
+cap_sims = 32
+
+dirichlet_alpha = 0.3
+dirichlet_weight = 0.25
+temperature = 1.0
+# Counted over the **learner's** decisions. σ's moves share the sample vector but are not
+# counted here, which `GameRunner::finish_decision` had to be fixed to do.
+temperature_decisions = 24
+
+[train]
+device = "auto"
+batch_size = 512
+lane_augment = false              # exactly the identity on an equivariant trunk
+
+epochs_per_generation = 1.0
+steps_per_generation = 600
+
+# **1e-3 rather than the 2e-3 every other config here uses, and it is a judgement call.**
+# Those runs warm-start from a checkpoint a few hours old; this one starts from the output of
+# a 24-hour 32-core run, which is far more converged and further to fall. But a best-response
+# run *wants* to move away from its starting point — that motion is the entire measurement —
+# so cutting the rate to a quarter would buy stability the run has no use for. Half.
+lr = 1.0e-3
+lr_schedule = [[0, 1.0], [5, 0.25]]
+weight_decay = 1.0e-4
+value_weight = 1.0
+grad_clip = 1.0
+
+sample_stride = 2
+
+# **Longer than a self-play run's, deliberately.** Self-play windows its buffer because the
+# opponent distribution shifts underneath it — keeping generation 1 forever teaches the
+# current net to imitate a worse one. σ never moves, so the only drift is in the learner's
+# own state distribution and old generations stay much closer to on-policy. Keeping
+# everything is the right default here; `buffer_samples` is headroom, not a cap.
+buffer_generations = 10
+buffer_samples = 400000
+
+holdout_samples = 4000
+
+[gate]
+# Unused in best-response mode — there is no incumbent to beat — but the section still has to
+# parse. `reference` is empty because the panel is skipped entirely: σ *is* the fixed
+# opponent, and it is measured every single generation.
+games = 0
+reference = []
+reference_games = 0
+max_consecutive_refusals = 99
+
+[br]
+# **σ.** The frozen opponent, at its evaluation build: no root noise, most-visited move.
+opponent = "netmcts:models/duel52-32c-24h-best.d52nn@64"
+# Matched to σ's budget — see the header.
+sims = 64
+# 300 for the per-generation curve and the promotion decision. The headline number comes from
+# a separate, much larger measurement at the end of the run: ε̂ carries **twice** the score's
+# interval, so 300 games is ±0.11 and nothing to hang a comparison between budgets on.
+games = 300
+
+[run]
+generations = 20
+hours = 2.0
+
+# A fresh ten million. runs/fifth holds 4,000,000+ and the 32-core run holds more; a
+# collision would silently re-deal games the starting checkpoint has already trained on.
+seed = 10000000
+
+threads = 0                       # every core
+# 4, not 64. Best-response mode splits a worker's in-flight games between **two** networks,
+# so the effective batch per network is about half — the same halving `FINDINGS.md` F4.8
+# measured on the gate. 600 games over 8 threads is 75 each, so a nominal 4 stays whole.
+eval_batch = 4
+
+engine = "./target/release/duel52"

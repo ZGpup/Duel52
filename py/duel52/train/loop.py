@@ -207,6 +207,17 @@ class TrainingLoop:
         #: high-water mark the tolerance is a total budget rather than a per-generation one.
         self.reference_best: dict[str, float] = {}
         self.refusals = 0
+        #: Best-response mode, or ``None`` for ordinary self-play — ``PLAN.md`` §6a.
+        self.br = config.br if config.br.opponent else None
+        #: Best exploitability found so far, on the same high-water-mark principle as
+        #: ``reference_best`` and for the same reason: promoting on "better than last
+        #: generation" lets a run ratchet backwards one legal step at a time.
+        #:
+        #: Starts at 0.0 rather than −∞, which is a real assertion and not a placeholder. A
+        #: warm start from σ itself begins at ε̂ = 0 by construction, and a *negative* ε̂
+        #: means the candidate lost to σ — worse than the strategy it started from, and never
+        #: something to carry forward as the run's best.
+        self.best_epsilon = 0.0
 
         if resume and self.log_path.exists():
             self.history = [json.loads(line) for line in self.log_path.read_text().splitlines() if line.strip()]
@@ -326,6 +337,38 @@ class TrainingLoop:
 
     def _measure_baseline(self, checkpoint: Path) -> None:
         """Score the warm-start checkpoint on the reference panel, once, before generation 1."""
+        if self.br:
+            # `PLAN.md` §6a. The panel is not what a best-response run wants to know before
+            # it starts — σ is. And when the run warm-starts from σ itself, this is a genuine
+            # control rather than a formality: the learner *is* σ at this point, so a
+            # correctly wired measurement must come back at ε̂ ≈ 0. Anything else means the
+            # two sides are not playing the same strategy and the run is measuring its own
+            # plumbing.
+            say(f"  scoring the starting checkpoint against σ ({self.br.games} games)")
+            m = self.play_match(
+                f"netmcts:{self.best}@{self.br.sims}", self.br.opponent, self.br.games
+            )
+            epsilon = 2.0 * (m.score - 0.5)
+            say(f"  baseline    vs σ {m} · ε̂ {epsilon:+.4f} ± {2.0 * m.ci95:.4f}")
+            if abs(epsilon) > 4.0 * m.ci95 + 0.02:
+                say(
+                    f"  ⚠️  the starting checkpoint is not at parity with σ (ε̂ {epsilon:+.4f}). "
+                    "That is expected if --init-from is not σ itself, and a wiring bug if it is."
+                )
+            self.baseline_path.write_text(
+                json.dumps(
+                    {
+                        "init_from": str(checkpoint),
+                        "sigma": self.br.opponent,
+                        "sigma_sims": self.br.sims,
+                        "baseline_score": m.score,
+                        "baseline_epsilon": epsilon,
+                        "baseline_epsilon_ci95": 2.0 * m.ci95,
+                    },
+                    indent=2,
+                )
+            )
+            return
         say(f"  scoring the starting checkpoint on the reference panel ({self.config.gate.reference_games} games each)")
         scores = self.reference_scores(self.best)
         for name, score in scores.items():
@@ -400,6 +443,13 @@ class TrainingLoop:
             "--generation", str(generation),
             *self.config.selfplay.cli_flags(),
         )
+        if self.br:
+            # Best-response mode (`PLAN.md` §6a). σ plays its evaluation build — no root
+            # noise, most-visited move — because it is a fixed strategy being measured, not a
+            # player being trained. The learner takes P0 on even games and P1 on odd, which
+            # is what makes `ε̂ = 2·(w − 0.5)` exact rather than an approximation carrying the
+            # first-player advantage.
+            args += ["--opponent", self.br.opponent]
         if self.config.run.eval_batch > 1:
             # ⚠️ **Self-play only, and that is a measurement rather than an oversight.**
             # Batching a *match* is a regression: measured on the 8-core laptop over a
@@ -552,7 +602,11 @@ class TrainingLoop:
         # The reference panel runs on the *candidate*, before the decision. Measuring the
         # winner afterwards — which is what this used to do — makes the strongest signal
         # available a report rather than a check. `FINDINGS.md` F3.6.
-        reference = self.reference_scores(candidate)
+        #
+        # Skipped entirely in best-response mode: the panel exists to catch a self-play run
+        # regressing against fixed opponents, and there σ *is* a fixed opponent, measured
+        # every generation by the block below.
+        reference = {} if self.br else self.reference_scores(candidate)
         if reference:
             say(
                 "  reference   "
@@ -563,12 +617,32 @@ class TrainingLoop:
                 )
             )
 
-        mirror = self.play_match(
-            f"netmcts:{candidate}@{gate.sims}", f"netmcts:{self.best}@{gate.sims}", gate.games
-        )
-        promoted, why = self.judge(mirror, reference)
-        verdict = "PROMOTED" if promoted else "REFUSED"
-        say(f"  gate        candidate vs best {mirror} · {why} → {verdict}")
+        if self.br:
+            # `PLAN.md` §6a. Not a gate: against a frozen opponent there is no "better than
+            # the incumbent" question, only "how far can this be pushed". ε̂ = 2·(w − 0.5),
+            # exact because `ladder.rs` seat-balances the games and the game value cancels
+            # out of the two seats' best responses.
+            mirror = self.play_match(
+                f"netmcts:{candidate}@{self.br.sims}", self.br.opponent, self.br.games
+            )
+            epsilon = 2.0 * (mirror.score - 0.5)
+            # Twice the score's interval, because ε̂ is twice the score.
+            epsilon_ci = 2.0 * mirror.ci95
+            promoted = epsilon > self.best_epsilon
+            why = (
+                f"ε̂ {epsilon:+.4f} ± {epsilon_ci:.4f} vs best-ever {self.best_epsilon:+.4f}"
+            )
+            verdict = "KEPT" if promoted else "ROLLED BACK"
+            say(f"  exploit     candidate vs σ {mirror} · {why} → {verdict}")
+            if promoted:
+                self.best_epsilon = epsilon
+        else:
+            mirror = self.play_match(
+                f"netmcts:{candidate}@{gate.sims}", f"netmcts:{self.best}@{gate.sims}", gate.games
+            )
+            promoted, why = self.judge(mirror, reference)
+            verdict = "PROMOTED" if promoted else "REFUSED"
+            say(f"  gate        candidate vs best {mirror} · {why} → {verdict}")
 
         if promoted:
             shutil.copyfile(candidate, self.best)
@@ -611,6 +685,21 @@ class TrainingLoop:
             "gate_reason": why,
             "promoted": promoted,
             "refusals": self.refusals,
+            # `PLAN.md` §6a. Present only in a best-response run, where `gate_score` above is
+            # the candidate's score against σ rather than against the incumbent — so ε̂ is
+            # recoverable from that alone, and is written out anyway because it is the number
+            # the run exists to produce.
+            **(
+                {
+                    "epsilon": 2.0 * (mirror.score - 0.5),
+                    "epsilon_ci95": 2.0 * mirror.ci95,
+                    "epsilon_best": self.best_epsilon,
+                    "sigma": self.br.opponent,
+                    "sigma_sims": self.br.sims,
+                }
+                if self.br
+                else {}
+            ),
             "benchmarks": {k: round(v, 4) for k, v in reference.items()},
             "checkpoint": str(candidate),
             "samples_kept": gen.samples,

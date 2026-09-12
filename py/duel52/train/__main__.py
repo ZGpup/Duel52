@@ -16,6 +16,7 @@ what one generation is expected to cost. Worth running before a two-hour session
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import subprocess
 import sys
@@ -186,6 +187,31 @@ def _check(args: argparse.Namespace) -> int:
             f"one drawn per draw\n"
             f"                (PLAN.md §4.2a; the holdout stays unaugmented)"
         )
+
+    # `PLAN.md` §6a. A best-response run has no gate and no panel, so printing their power
+    # would describe machinery that will not run. What it has instead is one number and an
+    # interval, and whether that interval can resolve anything is the same arithmetic
+    # question the gate's power is — asked of the measurement that actually happens.
+    if config.br.opponent:
+        br = config.br
+        # ε̂ = 2·(w − 0.5), so its interval is twice the score's. At w ≈ 0.5, which is where a
+        # warm-started run starts, the score's 95% half-width is 1.96·0.5/√n.
+        half = 2.0 * 1.96 * 0.5 / math.sqrt(max(br.games, 1))
+        print(
+            f"best-response:  σ = {br.opponent}\n"
+            f"                measured at {br.sims} sims over {br.games} games a generation\n"
+            f"                ε̂ = 2·(score − 0.5), and its 95% interval is ±{half:.3f} at that size\n"
+            f"                — wide on purpose: this figure drives the per-generation curve\n"
+            f"                and the keep/roll-back decision, not the headline number. Run a\n"
+            f"                larger match against σ at the end for that."
+        )
+        print(
+            "gate:           none — there is no incumbent to beat against a frozen opponent.\n"
+            "                `best.d52nn` is the most exploitative response so far, on a\n"
+            "                high-water mark of ε̂, and is not a stronger player.\n"
+            "panel:          none — σ is the fixed opponent, measured every generation."
+        )
+        return
 
     # `PLAN.md` §4.2 change 1: the first run ended on three refusals that were every one of
     # them inside their own confidence interval of even. What a gate can and cannot resolve

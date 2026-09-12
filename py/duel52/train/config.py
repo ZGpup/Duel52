@@ -403,12 +403,52 @@ class RunSettings:
 
 
 @dataclass(frozen=True)
+class BrSettings:
+    """Best-response mode — ``PLAN.md`` §6a.
+
+    Set ``opponent`` and the run stops being self-play: the learner trains against a
+    **frozen** σ and the generation loop measures exploitability instead of gating.
+
+    Three things change, and they change together:
+
+    **The gate becomes a measurement.** There is no "is the candidate better than the
+    incumbent" question against a fixed opponent — there is only "how far can it be pushed".
+    The candidate plays σ, and ``ε̂ = 2·(score − 0.5)`` is the answer. Promotion is on
+    improved ε̂, which keeps ``best.d52nn`` monotone and the run's curve readable.
+
+    **The reference panel goes away.** It exists to catch a self-play run regressing against
+    fixed opponents; here σ *is* a fixed opponent and it is measured every generation.
+
+    **The buffer may be longer.** Self-play windows its buffer because the opponent
+    distribution shifts underneath it. σ never moves, so only the learner's own state
+    distribution drifts and older generations stay closer to on-policy than in self-play.
+
+    ``sims`` is deliberately **matched to σ's own budget** rather than held fixed across a
+    sweep. Matching is what puts generation 0 at ε̂ = 0 by construction when the run
+    warm-starts from σ — a free control on every run — and it is what makes a sweep over σ's
+    budget mean "how exploitable is this strategy at this much search" rather than "how much
+    does a fixed-budget response beat a stronger and stronger opponent".
+    """
+
+    #: The frozen opponent, as an agent spec — e.g.
+    #: ``netmcts:models/duel52-32c-24h-best.d52nn@64``. Empty disables best-response mode and
+    #: the run is ordinary self-play.
+    opponent: str = ""
+    #: Simulations the candidate is measured at. Match σ's budget; see the class docstring.
+    sims: int = 64
+    #: Games per measurement. ``ladder.rs`` colour-pairs and seat-balances these, so it is
+    #: half as many deals. The interval on ε̂ is twice the interval on the score.
+    games: int = 400
+
+
+@dataclass(frozen=True)
 class TrainConfig:
     game: GameSettings = field(default_factory=GameSettings)
     net: NetSettings = field(default_factory=NetSettings)
     selfplay: SelfPlaySettings = field(default_factory=SelfPlaySettings)
     train: TrainSettings = field(default_factory=TrainSettings)
     gate: GateSettings = field(default_factory=GateSettings)
+    br: BrSettings = field(default_factory=BrSettings)
     run: RunSettings = field(default_factory=RunSettings)
     source: str = "<defaults>"
 
@@ -430,6 +470,7 @@ def load_config(path: str | Path | None) -> TrainConfig:
         "selfplay": SelfPlaySettings,
         "train": TrainSettings,
         "gate": GateSettings,
+        "br": BrSettings,
         "run": RunSettings,
     }
     unknown = set(raw) - set(sections)
