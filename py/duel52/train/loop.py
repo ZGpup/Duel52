@@ -274,7 +274,12 @@ class TrainingLoop:
         # has no high-water mark to veto against and the first candidate would be promoted
         # on the mirror match alone. Measuring the incumbent once closes that, and it is
         # also the row every later generation's reference column is read against.
-        if init_from is not None and not resume and self.config.gate.reference:
+        #
+        # `or self.br`: a best-response run has an empty panel by design, but it has a
+        # baseline worth more than the panel's — σ itself. When the run warm-starts from σ
+        # that measurement is a parity check, and the only moment at which a non-zero ε̂ can
+        # be read as a wiring bug rather than as a result.
+        if init_from is not None and not resume and (self.config.gate.reference or self.br):
             self._measure_baseline(Path(init_from))
 
     def _record_config_change(self) -> None:
