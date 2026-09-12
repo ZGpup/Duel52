@@ -90,7 +90,7 @@ Read `game_rules.md` before touching engine code. These six trip people up:
 # Build. The Cargo workspace root is the repo root; `cargo` alone works on the engine only,
 # so the everyday loop does not pay for compiling PyO3.
 cargo build --release                    # engine + the `duel52` CLI
-cargo test                               # 417 tests: rules, determinism, information hiding,
+cargo test                               # 421 tests: rules, determinism, information hiding,
                                          # the Phase 3 encoding path, the lane symmetry, the
                                          # training corpus, the modded power variants, the
                                          # cross-ruleset invariant suite, the encoder reserve
@@ -353,6 +353,28 @@ python3 -m venv .venv && .venv/bin/pip install -q maturin pytest torch numpy
 .venv/bin/maturin develop --release
 .venv/bin/python -m pytest py/tests -q
 ```
+
+⚠️ **`cargo build` does not rebuild what Python runs, and a green `cargo test` is no evidence
+that the trainer is running your engine change.** The rules live in Rust and reach Python
+through a PyO3 extension installed at `py/duel52/_engine.abi3.so` by a **separate** step. So:
+
+```bash
+cargo build --release        # the `duel52` CLI          ← the binary you test by hand
+.venv/bin/maturin develop --release   # py/duel52/_engine  ← what the trainer imports
+```
+
+**Any change under `engine/src/` that Python reads through needs the second line**, and the
+paths that reach it are not obvious: `encode`, `Shard::read`, `selfplay::replay`, and every
+`TrainingSet` field. `cargo test` exercises the first artifact only.
+
+This cost a run on 2026-09-12. `PLAN.md` §6a's seat filter was correct in the engine, all 421
+Rust tests passed *including the one written for exactly that filter*, and the trainer spent
+two generations replaying with months-old code that kept every decision in the shard — the
+opponent's included. It could not crash: the samples it should have dropped carry
+`policy_target = 0`, so the policy loss masked them correctly and only the **value** head saw
+them. The result was a plausible-looking number. If a training run produces a result that
+disagrees with what the CLI says about the same file, check this first — `duel52 shard <file>`
+and `duel52._engine.replay_shard` reading the same shard differently is the signature.
 
 ⚠️ **The stalemate draw is [ENGINE], and it is now a backstop rather than a strategy.**
 `game_rules.md` §4 makes actions **mandatory** — there is no pass anywhere in the engine, and
