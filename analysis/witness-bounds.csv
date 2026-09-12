@@ -1,0 +1,13 @@
+exploiter,sigma,games,seed,score,ci95,W,L,D,epsilon_bound,note
+32c@128,32c@64,400,90001,0.5112,0.0488,203,194,3,0.0224,doubling
+32c@128,32c@64,400,70001,0.5463,0.0486,217,180,3,0.0926,doubling — reseed of the row above
+32c@256,32c@128,400,90001,0.5850,0.0483,234,166,0,0.1700,doubling
+32c@512,32c@256,400,90001,0.5550,0.0486,221,177,2,0.1100,doubling
+32c@256,32c@64,400,90001,0.5763,0.0484,230,169,1,0.1526,four-fold — the F4.4-comparable step
+32c@512,32c@64,400,90001,0.6512,0.0466,260,139,1,0.3024,eight-fold — tightest bound on sigma@64
+lane-gen032@256,32c@64,400,90001,0.3513,0.0467,140,259,1,-0.2974,cross-lineage — NOT a witness, it loses
+32c@64,lane-gen032@256,400,90001,0.6487,0.0467,259,140,1,0.2974,the row above inverted — bounds lane-gen032
+32c@256,32c@256,400,90001,0.4863,0.0488,193,204,3,-0.0274,CONTROL — same agent both sides, must cover zero
+32c@64,32c@64,300,1,0.5333,0.0563,159,139,2,0.0666,CONTROL — parity check before the run
+32c@64,random,200,1,1.0000,0.0000,200,0,0,1.0000,CALIBRATION — maximally exploitable
+32c@64,greedy,200,1,1.0000,0.0000,200,0,0,1.0000,CALIBRATION — maximally exploitable

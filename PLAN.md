@@ -387,7 +387,9 @@ reaches it.
 **What produced numbers instead: witness bounds.** Any agent beating σ witnesses σ's
 exploitability, so `ε(σ) ≥ 2·(w − 0.5)` for any X that scores `w` against it. No training, no
 tuning, sound. Using the same network at double the simulations as the witness turns it into a
-sweep over search depth, which is where F6.1 came from. `runs/witness.csv` is the corpus.
+sweep over search depth, which is where F6.1 came from. `analysis/witness-bounds.csv` is the
+corpus — twelve rows including both controls and both calibration points, since `runs/` is
+gitignored and the evidence for a published claim should not live there.
 
 The rest of this section is the design, kept because the machinery is kept.
 
