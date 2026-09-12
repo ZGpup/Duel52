@@ -357,6 +357,54 @@ Two instruments, in order of cost:
 Until one of these exists, `FINDINGS.md` should keep saying "what the strongest available
 agent does" and not "what optimal play is", which is the discipline it currently holds.
 
+### 6a. Exploitability by trained best response — **started 2026-09-11**
+
+**Status: in progress on `best-response-exploitability`.** The first of §6's two instruments.
+
+Train a network against a **frozen** opponent σ and report how far it can push the score.
+Against a fixed σ there is no moving target, so the gate and the reference panel both go away
+and the loop is a single-agent maximisation — cheaper per generation than the self-play run
+it measures.
+
+**The metric.** With seats balanced, pooled win rate `w` against σ gives
+
+```
+ε̂ = 2 · (w − 0.5)
+```
+
+and that is exact, not an approximation. `ε̂ ≥ 0` always, and `= 0` only at a Nash
+equilibrium, because P0 can always guarantee the game value `v*` and P1 can guarantee
+`1 − v*`, so the two best responses sum to at least 1 whatever σ is. **`v*` cancels**, which
+is why this does not inherit the uncertainty in §5's first-player number. Balance comes free
+from `ladder.rs`'s existing even/odd `seats(g)`, and its colour-paired deals make the two
+games of a pair share a shuffle, so the interval is clustered on the deal like every other
+table in this project.
+
+It is a **lower bound**. An approximate best response under-exploits, so this can prove "at
+least this exploitable" and never "this close to optimal". That asymmetry is fine — it is
+decisive in the direction §6 cares about.
+
+**Free bounds, no compute.** Any agent that beats σ witnesses σ's exploitability. `lane-gen032`
+beating `gen031` at 0.7238 already puts `ε(gen031) ≥ 0.45`. Every head-to-head in
+`models/README.md` is such a witness, so the old lineage needs no run of its own.
+
+**What is being measured first: σ's search budget, not σ's weights.** `32c-24h-best` at 64,
+128 and 256 simulations are three different strategies, and the question is whether deeper
+search is closer to *optimal* or merely stronger against similar opponents. Determinized
+search gives no guarantee of the former — strategy fusion sharpens a fused strategy without
+reducing exploitability — so a flat ε̂ across the sweep would be a result rather than a null.
+
+Three `[ASSUMED]` choices, all reversible:
+
+- **The best response warm-starts from σ itself**, so generation 0 is ε̂ = 0 by construction
+  and the curve reads as improvement-from-parity. It also inherits σ's blind spots, which
+  makes ε̂ conservative.
+- **The best response's own budget is fixed** across the sweep. It is the measuring
+  instrument; varying it with σ would be the confound.
+- **`random` and `greedy` are the calibration control**, run first. A best response that
+  cannot drive ε̂ near 1.0 against `random` is a broken instrument and everything downstream
+  of it is noise.
+
 ### 6b. Stage 1: the lane equivariant network and playout cap randomisation
 
 **Status: DONE 2026-09-06. `runs/sixth`, 13 generations over 4.69 hours from scratch.

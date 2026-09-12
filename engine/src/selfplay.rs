@@ -33,10 +33,13 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::Instant;
 
 use crate::action::Action;
-use crate::agents::{NetMctsAgent, RootNoise, SearchInProgress, SearchResult, SearchStep};
+use crate::agents::{
+    Agent, AgentSpec, NetMctsAgent, RootNoise, SearchInProgress, SearchResult, SearchStep,
+};
 use crate::config::GameConfig;
 use crate::encode::{action_dim, action_layout_hash, obs_dim, obs_layout_hash};
 use crate::outcome::{DrawReason, Outcome};
@@ -67,6 +70,10 @@ const PICK_STREAM: u64 = 0x5350_0000_0000_0002;
 /// Which decisions get the full playout budget. Its own stream so the choice is a function
 /// of the seed alone — see [`SelfPlayConfig::full_search_fraction`].
 const CAP_STREAM: u64 = 0x5350_0000_0000_0003;
+/// The frozen opponent's randomness in best-response mode (`PLAN.md` §6a). Its own stream so
+/// σ plays the same way whatever the learner's search does — otherwise a generation that
+/// searched differently would shift σ's draws and the two runs would not be comparable.
+const OPPONENT_STREAM: u64 = 0x5350_0000_0000_0004;
 
 /// How self-play differs from evaluation play.
 #[derive(Clone, Copy, Debug)]
@@ -112,6 +119,44 @@ impl Default for SelfPlayConfig {
             // means would make those incomparable.
             full_search_fraction: 1.0,
             cap_sims: 32,
+        }
+    }
+}
+
+/// Best-response mode — `PLAN.md` §6a.
+///
+/// Self-play normally puts one checkpoint on both sides. This puts a **frozen** opponent σ on
+/// one side and the learner on the other, so the run measures how far a trained response can
+/// push the score against a strategy that never moves. Exploitability follows from the pooled
+/// score directly: with seats balanced, `ε̂ = 2·(w − 0.5)`.
+///
+/// # The seat alternates by game index, and is never stored per game
+///
+/// Game `g` of a shard seats the learner as P0 when `g` is even. That is a function of the
+/// game's position in the shard, which the reader already knows, so the shard format does not
+/// change and [`SHARD_VERSION`] stays where it is — only a text header key records that the
+/// convention is in force at all. A shard written without `--opponent` has no such key and
+/// replays exactly as it always did.
+///
+/// # σ plays its evaluation build
+///
+/// [`AgentSpec::build`] adds no root noise and picks the most-visited move, which is what σ
+/// does in a real game. Self-play's Dirichlet noise and move sampling belong to the learner's
+/// seat alone — applying them to σ would measure the exploitability of a noisier strategy
+/// nobody plays.
+#[derive(Clone, Debug)]
+pub struct BrMode {
+    pub opponent: AgentSpec,
+}
+
+impl BrMode {
+    /// Which seat the learner occupies in game `g`. Even games put it first.
+    #[inline]
+    pub fn seat(g: usize) -> Player {
+        if g % 2 == 0 {
+            Player::P0
+        } else {
+            Player::P1
         }
     }
 }
@@ -204,18 +249,35 @@ pub fn play_game(
     sp: &SelfPlayConfig,
     checkpoint: &Path,
     seed: u64,
+    br: Option<&BrMode>,
+    game_index: usize,
 ) -> GameRecord {
-    let evaluator = crate::nn::evaluator_for(checkpoint, &config)
+    // Warm the cache and fail loudly here rather than inside a worker a minute later.
+    let _ = crate::nn::evaluator_for(checkpoint, &config)
         .unwrap_or_else(|e| panic!("netmcts: {e}"));
     let (od, ad) = (obs_dim(&config), action_dim(&config));
     let mut obs = vec![0.0f32; od];
     let mut mask = vec![false; ad];
     let mut logits = vec![0.0f32; ad];
-    let mut scratch = evaluator.scratch();
+    // Keyed by evaluator identity rather than fixed, because best-response mode alternates
+    // between two networks within one game and their scratch shapes differ.
+    let mut scratches: Vec<(usize, crate::nn::Scratch)> = Vec::with_capacity(2);
 
-    let mut runner = GameRunner::new(config, sp, checkpoint, seed);
+    let mut runner = GameRunner::new(config, sp, checkpoint, seed, br, game_index);
     while runner.advance(sp, &mut obs, &mut mask) == SearchStep::NeedsEval {
-        let value = evaluator.eval_masked_with(&obs, &mask, &mut logits, &mut scratch);
+        let evaluator = runner
+            .pending_evaluator()
+            .expect("a suspended search names its network")
+            .clone();
+        let key = Arc::as_ptr(&evaluator) as usize;
+        let at = match scratches.iter().position(|(k, _)| *k == key) {
+            Some(i) => i,
+            None => {
+                scratches.push((key, evaluator.scratch()));
+                scratches.len() - 1
+            }
+        };
+        let value = evaluator.eval_masked_with(&obs, &mask, &mut logits, &mut scratches[at].1);
         runner.supply(&logits, value, &mut mask);
     }
     runner.take_record().expect("a finished game has a record")
@@ -233,6 +295,18 @@ struct GameRunner {
     seed: u64,
     state: GameState,
     agent: NetMctsAgent,
+    /// The frozen opponent in best-response mode, already built at its evaluation settings.
+    /// `None` is ordinary self-play, where `agent` plays both seats.
+    opponent: Option<Box<dyn Agent + Send + Sync>>,
+    /// Which seat the learner occupies. `None` in ordinary self-play, where it occupies both
+    /// and every decision is a training sample.
+    br_seat: Option<Player>,
+    /// Whether the in-flight search belongs to σ rather than to the learner. Decides which
+    /// agent `end_decision` goes to and whether the decision becomes a target.
+    opponent_turn: bool,
+    /// How many decisions the learner has made. Drives `temperature_decisions`, which must
+    /// not count σ's moves — see [`GameRunner::finish_decision`].
+    learner_decisions: u32,
     rng: Rng,
     cap_rng: Rng,
     capping: bool,
@@ -245,13 +319,26 @@ struct GameRunner {
 }
 
 impl GameRunner {
-    fn new(config: GameConfig, sp: &SelfPlayConfig, checkpoint: &Path, seed: u64) -> GameRunner {
+    fn new(
+        config: GameConfig,
+        sp: &SelfPlayConfig,
+        checkpoint: &Path,
+        seed: u64,
+        br: Option<&BrMode>,
+        game_index: usize,
+    ) -> GameRunner {
         GameRunner {
             seed,
             state: GameState::new(config, seed),
             agent: NetMctsAgent::derived(checkpoint, seed, SEARCH_STREAM, sp.sims)
                 .with_c_puct(sp.c_puct)
                 .with_root_noise(Some(sp.noise)),
+            // Its own stream tag, so σ's randomness does not shift when the learner's search
+            // consumes a different number of draws between generations.
+            opponent: br.map(|b| b.opponent.build(seed, OPPONENT_STREAM)),
+            br_seat: br.map(|_| BrMode::seat(game_index)),
+            opponent_turn: false,
+            learner_decisions: 0,
             rng: Rng::derive(seed, PICK_STREAM),
             // Its own stream, so which decisions get the full budget is reproducible from
             // the seed and independent of how many random draws the move sampling makes.
@@ -276,8 +363,19 @@ impl GameRunner {
                     SearchStep::NeedsEval => return SearchStep::NeedsEval,
                     SearchStep::Done => {
                         let search = self.search.take().expect("just matched");
-                        let result = self.agent.end_search(search);
-                        self.finish_decision(sp, result);
+                        if self.opponent_turn {
+                            let legal = std::mem::take(&mut self.legal);
+                            let action = self
+                                .opponent
+                                .as_mut()
+                                .expect("an opponent turn implies an opponent")
+                                .end_decision(search, &legal);
+                            self.legal = legal;
+                            self.record_opponent_move(action);
+                        } else {
+                            let result = self.agent.end_search(search);
+                            self.finish_decision(sp, result);
+                        }
                     }
                 }
             } else if self.record.is_some() {
@@ -311,6 +409,39 @@ impl GameRunner {
                 continue;
             }
 
+            // Best-response mode: σ's turns are played by the frozen agent at its evaluation
+            // settings and are **not** training targets. They still have to be recorded,
+            // because the replay reconstructs the game by applying every chosen index in
+            // turn; `replay_game` drops them from the targets by seat instead.
+            let learner = match self.br_seat {
+                None => true,
+                Some(seat) => seat == self.state.acting_player(),
+            };
+            if !learner {
+                let opponent = self
+                    .opponent
+                    .as_mut()
+                    .expect("a best-response seat implies an opponent");
+                match opponent.begin_decision(&self.state, &legal) {
+                    // A network agent: suspend so the driver can batch this evaluation with
+                    // the other games in flight, exactly as the learner's searches are.
+                    Some(search) => {
+                        self.opponent_turn = true;
+                        self.search = Some(search);
+                        self.legal = legal;
+                        return;
+                    }
+                    // `random`, `greedy` and the rest decide without the network.
+                    None => {
+                        let action = opponent.choose(&self.state, &legal);
+                        self.legal = legal;
+                        self.record_opponent_move(action);
+                        continue;
+                    }
+                }
+            }
+            self.opponent_turn = false;
+
             // Playout cap randomisation. Noise rides with the full budget: Dirichlet noise
             // on a 32-simulation search perturbs the prior without buying exploration, and
             // the move actually played is worse for it.
@@ -334,6 +465,36 @@ impl GameRunner {
         });
     }
 
+    /// The network a suspended search is waiting on, so a batched driver can group games by
+    /// it. In best-response mode there are two — the learner's and σ's — and a round of games
+    /// in flight will generally be waiting on both.
+    fn pending_evaluator(&self) -> Option<&Arc<crate::nn::MlpEvaluator>> {
+        self.search.as_ref().map(|s| s.evaluator())
+    }
+
+    /// Record σ's move and play it, without making it a training target.
+    ///
+    /// The sample carries no policy and `policy_target = false`, which is the shape a capped
+    /// learner decision already has. That collision is deliberate and harmless:
+    /// [`replay_game`] drops σ's samples by **seat**, never by shape, because a capped
+    /// learner decision looks identical here and *is* a value target.
+    fn record_opponent_move(&mut self, action: Action) {
+        let chosen = self
+            .legal
+            .iter()
+            .position(|&a| a == action)
+            .expect("an agent returns one of the actions it was given")
+            as u16;
+        self.samples.push(Sample {
+            chosen,
+            // Neutral and never read: the replay drops this sample before it reaches a target.
+            root_value: 0.5,
+            policy: Vec::new(),
+            policy_target: false,
+        });
+        self.state.apply_trusted(self.legal[chosen as usize]);
+    }
+
     /// Turn a finished search into a sample and play the move.
     fn finish_decision(&mut self, sp: &SelfPlayConfig, result: SearchResult) {
         let total: u32 = result.visits.iter().sum();
@@ -353,7 +514,11 @@ impl GameRunner {
                 .collect()
         };
 
-        let chosen = if (self.samples.len() as u32) < sp.temperature_decisions {
+        // Counted over the **learner's** decisions, not over `samples`. In best-response mode
+        // `samples` also holds σ's moves, so measuring the temperature window against it
+        // would decay the learner's exploration twice as fast as the config asks for.
+        self.learner_decisions += 1;
+        let chosen = if (self.learner_decisions - 1) < sp.temperature_decisions {
             sample_policy(&policy, sp.temperature, &mut self.rng)
         } else {
             // Most-visited. Ties go to the lowest index, which is deterministic and matches
@@ -403,27 +568,35 @@ fn play_shard_batched(
     lo: usize,
     hi: usize,
     batch: usize,
+    br: Option<&BrMode>,
     on_done: &mut dyn FnMut(),
 ) -> Vec<GameRecord> {
-    let evaluator = crate::nn::evaluator_for(checkpoint, &config)
+    // Warm the cache and fail loudly here rather than inside the loop.
+    let _ = crate::nn::evaluator_for(checkpoint, &config)
         .unwrap_or_else(|e| panic!("netmcts: {e}"));
     let (od, ad) = (obs_dim(&config), action_dim(&config));
     let slots = crate::nn::batch_slots(hi - lo, batch);
 
     let mut obs = vec![0.0f32; slots * od];
     let mut masks = vec![false; slots * ad];
+    let mut stage_obs = vec![0.0f32; slots * od];
+    let mut stage_masks = vec![false; slots * ad];
     let mut logits = vec![0.0f32; slots * ad];
     let mut values = vec![0.0f32; slots];
-    let mut scratch = evaluator.batch_scratch(slots);
 
     let mut runners: Vec<Option<GameRunner>> = (0..slots).map(|_| None).collect();
-    let mut row_slot: Vec<usize> = Vec::with_capacity(slots);
+    // `(slot, evaluator identity)`. Ordinary self-play produces one key; best-response mode
+    // produces two, because the learner and σ are different checkpoints and a round of games
+    // in flight is generally waiting on both.
+    let mut pending: Vec<(usize, usize)> = Vec::with_capacity(slots);
+    let mut keys: Vec<usize> = Vec::with_capacity(2);
+    let mut rows: Vec<usize> = Vec::with_capacity(slots);
+    let mut scratches: Vec<(usize, crate::nn::BatchScratch)> = Vec::with_capacity(2);
     let mut next = lo;
     let mut out: Vec<GameRecord> = Vec::with_capacity(hi - lo);
 
     loop {
-        let mut rows = 0usize;
-        row_slot.clear();
+        pending.clear();
         for slot in 0..slots {
             if runners[slot].is_none() && next < hi {
                 runners[slot] = Some(GameRunner::new(
@@ -431,22 +604,28 @@ fn play_shard_batched(
                     sp,
                     checkpoint,
                     first_seed + next as u64,
+                    br,
+                    next,
                 ));
                 next += 1;
             }
             let Some(runner) = runners[slot].as_mut() else {
                 continue;
             };
-            // Written at `rows`, not at `slot`, so the batch stays contiguous however many
-            // slots are idle. `advance` touches neither buffer unless it suspends.
+            // Written at `slot`, not packed, because a row's group is not known until every
+            // slot has been advanced. `advance` touches neither buffer unless it suspends.
             match runner.advance(
                 sp,
-                &mut obs[rows * od..(rows + 1) * od],
-                &mut masks[rows * ad..(rows + 1) * ad],
+                &mut obs[slot * od..(slot + 1) * od],
+                &mut masks[slot * ad..(slot + 1) * ad],
             ) {
                 SearchStep::NeedsEval => {
-                    row_slot.push(slot);
-                    rows += 1;
+                    let key = Arc::as_ptr(
+                        runner
+                            .pending_evaluator()
+                            .expect("a suspended search names its network"),
+                    ) as usize;
+                    pending.push((slot, key));
                 }
                 SearchStep::Done => {
                     out.push(runner.take_record().expect("a finished game has a record"));
@@ -456,7 +635,7 @@ fn play_shard_batched(
             }
         }
 
-        if rows == 0 {
+        if pending.is_empty() {
             // Every live game contributes a row, so no rows means no live games.
             debug_assert!(runners.iter().all(|r| r.is_none()));
             if next >= hi {
@@ -465,23 +644,55 @@ fn play_shard_batched(
             continue;
         }
 
-        evaluator.eval_masked_batch(
-            &obs[..rows * od],
-            rows,
-            &masks[..rows * ad],
-            &mut logits[..rows * ad],
-            &mut values[..rows],
-            &mut scratch,
-        );
-        for (row, &slot) in row_slot.iter().enumerate() {
-            let runner = runners[slot]
-                .as_mut()
-                .expect("a batch row belongs to a live game");
-            runner.supply(
-                &logits[row * ad..(row + 1) * ad],
-                values[row],
-                &mut masks[row * ad..(row + 1) * ad],
+        keys.clear();
+        for &(_, key) in &pending {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        for &key in &keys {
+            rows.clear();
+            rows.extend(pending.iter().filter(|(_, k)| *k == key).map(|(s, _)| *s));
+            for (row, &slot) in rows.iter().enumerate() {
+                stage_obs[row * od..(row + 1) * od]
+                    .copy_from_slice(&obs[slot * od..(slot + 1) * od]);
+                stage_masks[row * ad..(row + 1) * ad]
+                    .copy_from_slice(&masks[slot * ad..(slot + 1) * ad]);
+            }
+            let evaluator = runners[rows[0]]
+                .as_ref()
+                .expect("a pending slot is live")
+                .pending_evaluator()
+                .expect("a pending slot has a suspended search")
+                .clone();
+            let at = match scratches.iter().position(|(k, _)| *k == key) {
+                Some(i) => i,
+                None => {
+                    scratches.push((key, evaluator.batch_scratch(slots)));
+                    scratches.len() - 1
+                }
+            };
+            let n = rows.len();
+            evaluator.eval_masked_batch(
+                &stage_obs[..n * od],
+                n,
+                &stage_masks[..n * ad],
+                &mut logits[..n * ad],
+                &mut values[..n],
+                &mut scratches[at].1,
             );
+            // `supply` clears the indices `advance` set, so it gets the slot's own mask
+            // buffer back rather than the staged copy.
+            for (row, &slot) in rows.iter().enumerate() {
+                runners[slot]
+                    .as_mut()
+                    .expect("a pending slot is live")
+                    .supply(
+                        &logits[row * ad..(row + 1) * ad],
+                        values[row],
+                        &mut masks[slot * ad..(slot + 1) * ad],
+                    );
+            }
         }
     }
 
@@ -539,6 +750,7 @@ pub fn run(
     generation: u32,
     out: &Path,
     progress: bool,
+    br: Option<&BrMode>,
 ) -> Result<SelfPlayReport, String> {
     let started = Instant::now();
     // Load once, up front, so a bad checkpoint is an error here rather than a panic inside a
@@ -584,12 +796,20 @@ pub fn run(
                             lo,
                             hi,
                             eval_batch,
+                            br,
                             &mut || report(done),
                         );
                     }
                     let mut out = Vec::with_capacity(hi - lo);
                     for g in lo..hi {
-                        out.push(play_game(config, sp, checkpoint, first_seed + g as u64));
+                        out.push(play_game(
+                            config,
+                            sp,
+                            checkpoint,
+                            first_seed + g as u64,
+                            br,
+                            g,
+                        ));
                         report(done);
                     }
                     out
@@ -608,6 +828,13 @@ pub fn run(
     let _ = writeln!(header, "engine_version={}", crate::VERSION);
     let _ = writeln!(header, "generation={generation}");
     let _ = writeln!(header, "checkpoint={}", checkpoint.display());
+    // Best-response mode (`PLAN.md` §6a). Absent on every ordinary self-play shard, and
+    // `Shard::read` defaults it to "no opponent, both seats are targets" — which is what
+    // every shard written before this existed means. The learner's seat is not stored: it is
+    // `BrMode::seat(game index)`, and the reader knows the index.
+    if let Some(b) = br {
+        let _ = writeln!(header, "br_opponent={}", b.opponent.name());
+    }
     let _ = writeln!(header, "first_seed={first_seed}");
     let _ = writeln!(header, "games={games}");
     let _ = writeln!(header, "sims={}", sp.sims);
@@ -742,6 +969,21 @@ pub struct ShardGame {
     pub seed: u64,
     pub outcome_code: u8,
     pub samples: Vec<Sample>,
+}
+
+impl Shard {
+    /// The frozen opponent this shard was played against, if it is a best-response shard
+    /// (`PLAN.md` §6a).
+    ///
+    /// `None` means ordinary self-play, where one checkpoint played both seats and every
+    /// decision is a training target — which is exactly what a shard written before §6a
+    /// existed means, so those replay unchanged and [`SHARD_VERSION`] did not have to move.
+    pub fn br_opponent(&self) -> Option<&str> {
+        self.header
+            .iter()
+            .find(|(k, _)| k == "br_opponent")
+            .map(|(_, v)| v.as_str())
+    }
 }
 
 impl ShardGame {
@@ -909,6 +1151,16 @@ impl Shard {
 #[derive(Clone, Debug, Default)]
 pub struct TrainingSet {
     pub samples: usize,
+    /// Decisions the replay **walked past**, kept or not. Equal to [`samples`] for an
+    /// ordinary shard at `stride = 1`, and larger whenever something is filtered — thinning,
+    /// or best-response mode dropping σ's seat.
+    ///
+    /// This is what a caller checks against the shard's own count to know the trajectories
+    /// still reproduce the games they were recorded from. Comparing `samples` instead was
+    /// right until §6a made a legitimate shard produce fewer targets than it holds decisions,
+    /// at which point that check started failing on correct data and could no longer be
+    /// trusted to mean anything.
+    pub consumed: usize,
     pub obs_dim: usize,
     pub action_dim: usize,
     /// `obs_offset[i]..obs_offset[i+1]` indexes `obs_index` / `obs_value` for sample `i`.
@@ -947,11 +1199,16 @@ fn replay_game(
     config: GameConfig,
     game: &ShardGame,
     stride: usize,
+    br_seat: Option<Player>,
     obs: &mut Vec<f32>,
     out: &mut TrainingSet,
 ) {
     let mut state = GameState::new(config, game.seed);
     let mut next = 0usize;
+    // Counted over the learner's decisions only, so that thinning a best-response shard does
+    // not interact with the seat filter below: σ's moves must not consume stride positions or
+    // the kept fraction would depend on how the two players' turns happen to interleave.
+    let mut eligible = 0usize;
     let phase = (game.seed % stride as u64) as usize;
     while !state.outcome.is_over() && next < game.samples.len() {
         let legal = state.legal_actions();
@@ -961,13 +1218,25 @@ fn replay_game(
             continue;
         }
         let sample = &game.samples[next];
-        let keep = (next + phase) % stride == 0;
+        let actor = state.acting_player();
+        // Best-response mode (`PLAN.md` §6a): σ's moves are in the shard because the replay
+        // reconstructs the game by applying every chosen index, but they are **not** targets.
+        // Filtered by seat rather than by shape — a capped learner decision also has an empty
+        // policy and `policy_target = false`, and that one *is* a value target.
+        let mine = match br_seat {
+            None => true,
+            Some(seat) => seat == actor,
+        };
+        let keep = mine && (eligible + phase) % stride == 0;
+        if mine {
+            eligible += 1;
+        }
         next += 1;
+        out.consumed += 1;
         if !keep {
             state.apply_trusted(legal[sample.chosen as usize]);
             continue;
         }
-        let actor = state.acting_player();
 
         crate::encode::encode_observation(&state, actor, obs);
         for (i, &v) in obs.iter().enumerate() {
@@ -1037,6 +1306,9 @@ pub fn replay_with(
     let stride = stride.max(1);
     let obs_dim = crate::encode::obs_dim(&config);
     let action_dim = crate::encode::action_dim(&config);
+    // Absent on every shard written before `PLAN.md` §6a, which is what makes those replay
+    // unchanged: no key means no opponent, and every decision is a target.
+    let br = shard.br_opponent();
     let n = shard.games.len();
     let threads = threads.max(1).min(n.max(1));
 
@@ -1057,8 +1329,13 @@ pub fn replay_with(
                         ..TrainingSet::default()
                     };
                     let mut obs = vec![0.0f32; obs_dim];
-                    for game in games {
-                        replay_game(config, game, stride, &mut obs, &mut part);
+                    for (i, game) in games.iter().enumerate() {
+                        // The learner's seat is derived from the game's position in the
+                        // shard, which is why it is not stored per game. `lo + i` is that
+                        // position: games are written in seed order and shards are
+                        // contiguous ascending ranges.
+                        let seat = br.map(|_| BrMode::seat(lo + i));
+                        replay_game(config, game, stride, seat, &mut obs, &mut part);
                     }
                     part
                 })
@@ -1081,6 +1358,7 @@ pub fn replay_with(
         let obs_base = out.obs_index.len() as u32;
         let policy_base = out.policy_index.len() as u32;
         out.samples += part.samples;
+        out.consumed += part.consumed;
         out.obs_index.extend_from_slice(&part.obs_index);
         out.obs_value.extend_from_slice(&part.obs_value);
         out.obs_offset

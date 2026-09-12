@@ -51,6 +51,57 @@ fn tiny() -> SelfPlayConfig {
     }
 }
 
+/// A *second* random-init checkpoint, so a best-response shard really does hold two different
+/// networks and the batched driver has two evaluator groups to keep apart. A different seed
+/// is the whole point — the same file would make the grouping untestable, since one key
+/// covers every row.
+fn sigma_checkpoint() -> PathBuf {
+    use std::sync::OnceLock;
+    static PATH: OnceLock<PathBuf> = OnceLock::new();
+    PATH.get_or_init(|| {
+        let config = GameConfig::default();
+        let arch = duel52_engine::nn::Arch {
+            width: 24,
+            blocks: 2,
+            value_hidden: 12,
+            ..duel52_engine::nn::Arch::default_for(&config)
+        };
+        let path =
+            std::env::temp_dir().join(format!("duel52-sigma-{}.d52nn", std::process::id()));
+        duel52_engine::nn::Weights::random(20260911, arch)
+            .save(&path, &config)
+            .expect("write the frozen-opponent test checkpoint");
+        path
+    })
+    .clone()
+}
+
+/// A best-response shard (`PLAN.md` §6a) against `opponent`.
+fn write_br_shard(games: usize, threads: usize, eval_batch: usize, opponent: &str, tag: &str) -> PathBuf {
+    let out = std::env::temp_dir().join(format!(
+        "duel52-br-{}-{tag}.d52sp",
+        std::process::id()
+    ));
+    let br = selfplay::BrMode {
+        opponent: duel52_engine::agents::AgentSpec::parse(opponent).expect("a valid agent spec"),
+    };
+    selfplay::run(
+        GameConfig::default(),
+        &tiny(),
+        &test_checkpoint(),
+        1,
+        games,
+        threads,
+        eval_batch,
+        0,
+        &out,
+        false,
+        Some(&br),
+    )
+    .expect("best-response self-play should write a shard");
+    out
+}
+
 fn write_shard(games: usize, threads: usize, tag: &str) -> PathBuf {
     write_shard_batched(games, threads, 1, tag)
 }
@@ -71,6 +122,7 @@ fn write_shard_batched(games: usize, threads: usize, eval_batch: usize, tag: &st
         0,
         &out,
         false,
+        None,
     )
     .expect("self-play should write a shard");
     out
@@ -342,6 +394,7 @@ fn phase3_more_simulations_visit_more_actions() {
             0,
             &out,
             false,
+            None,
         )
         .expect("self-play");
         let shard = selfplay::Shard::read(&out).expect("read shard");
@@ -535,8 +588,20 @@ fn phase4_capped_samples_carry_a_value_target_and_no_policy_target() {
         ..SelfPlayConfig::default()
     };
     let out = std::env::temp_dir().join(format!("duel52-pcr-{}.d52sp", std::process::id()));
-    selfplay::run(GameConfig::default(), &sp, &test_checkpoint(), 7, 12, 1, 1, 0, &out, false)
-        .expect("self-play should write a shard");
+    selfplay::run(
+        GameConfig::default(),
+        &sp,
+        &test_checkpoint(),
+        7,
+        12,
+        1,
+        1,
+        0,
+        &out,
+        false,
+        None,
+    )
+    .expect("self-play should write a shard");
 
     let shard = selfplay::Shard::read(&out).expect("read the shard back");
     let set = selfplay::replay(&shard, 1, 1);
@@ -574,8 +639,8 @@ fn phase4_playout_cap_randomisation_is_still_deterministic() {
         temperature_decisions: 6,
         ..SelfPlayConfig::default()
     };
-    let one = selfplay::play_game(GameConfig::default(), &sp, &test_checkpoint(), 99);
-    let two = selfplay::play_game(GameConfig::default(), &sp, &test_checkpoint(), 99);
+    let one = selfplay::play_game(GameConfig::default(), &sp, &test_checkpoint(), 99, None, 0);
+    let two = selfplay::play_game(GameConfig::default(), &sp, &test_checkpoint(), 99, None, 0);
     assert_eq!(one.outcome, two.outcome);
     assert_eq!(one.samples.len(), two.samples.len());
     for (a, b) in one.samples.iter().zip(&two.samples) {
@@ -583,4 +648,118 @@ fn phase4_playout_cap_randomisation_is_still_deterministic() {
         assert_eq!(a.policy_target, b.policy_target);
         assert_eq!(a.policy, b.policy);
     }
+}
+
+/// How many decisions in `shard` belong to the learner, counted by walking each game the way
+/// the replay does. The independent answer the replay's own count is checked against.
+fn learner_decisions(shard: &selfplay::Shard) -> (usize, usize) {
+    let mut mine = 0usize;
+    let mut total = 0usize;
+    for (i, game) in shard.games.iter().enumerate() {
+        let seat = selfplay::BrMode::seat(i);
+        let mut state = GameState::new(shard.config, game.seed);
+        let mut next = 0usize;
+        while !state.outcome.is_over() && next < game.samples.len() {
+            let legal = state.legal_actions();
+            if legal.len() == 1 {
+                state.apply_trusted(legal[0]);
+                continue;
+            }
+            total += 1;
+            if state.acting_player() == seat {
+                mine += 1;
+            }
+            state.apply_trusted(legal[game.samples[next].chosen as usize]);
+            next += 1;
+        }
+    }
+    (mine, total)
+}
+
+/// `PLAN.md` §6a. **The invariant the whole measurement rests on.**
+///
+/// σ's moves are in the shard because the replay reconstructs a game by applying every chosen
+/// index in turn — drop them and the trajectory desynchronises from the first one onward. But
+/// they must not become training targets: fitting them teaches the learner to *imitate* σ on
+/// σ's turns, which is the opposite of best-responding to it, and nothing would crash to say
+/// so. The failure is silent and looks like a learning-rate problem.
+#[test]
+fn phase6a_a_best_response_shard_trains_on_one_seat_only() {
+    let path = write_br_shard(8, 2, 1, "random", "one-seat");
+    let shard = selfplay::Shard::read(&path).expect("read the shard back");
+    let set = selfplay::replay(&shard, 1, 1);
+
+    let (mine, total) = learner_decisions(&shard);
+    assert_eq!(
+        set.samples, mine,
+        "the replay produced {} targets for {mine} learner decisions — σ's moves leaked into \
+         the training set",
+        set.samples
+    );
+    assert!(
+        mine > 0 && mine < total,
+        "a best-response shard should hold both players' decisions ({mine} of {total} are the \
+         learner's); this one does not, so the test is measuring nothing"
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The learner takes both seats across a shard, which is what makes `ε̂ = 2·(w − 0.5)` exact
+/// rather than an approximation that inherits the first-player advantage.
+#[test]
+fn phase6a_the_learner_seat_alternates_by_game() {
+    use duel52_engine::player::Player;
+    assert_eq!(selfplay::BrMode::seat(0), Player::P0);
+    assert_eq!(selfplay::BrMode::seat(1), Player::P1);
+    assert_eq!(selfplay::BrMode::seat(2), Player::P0);
+
+    // An even number of games is an exact split, not merely a balanced one in expectation.
+    let n = 8;
+    let p0 = (0..n).filter(|&g| selfplay::BrMode::seat(g) == Player::P0).count();
+    assert_eq!(p0 * 2, n, "seats must be exactly balanced over an even game count");
+}
+
+/// `--eval-batch` stays a pure speed knob in best-response mode, where a round of games in
+/// flight is waiting on **two** different networks and has to be grouped by which.
+///
+/// This is the regression guard on that grouping. The obvious bug — batching every pending
+/// row together regardless of which checkpoint it needs — would run the learner's
+/// observations through σ's weights, and the resulting shard would still be a perfectly
+/// well-formed file full of garbage.
+#[test]
+fn phase6a_a_best_response_shard_does_not_depend_on_the_evaluation_batch() {
+    let sigma = format!("netmcts:{}@8", sigma_checkpoint().display());
+    let one = write_br_shard(8, 2, 1, &sigma, "batch-1");
+    let many = write_br_shard(8, 2, 4, &sigma, "batch-4");
+    let a = std::fs::read(&one).expect("read the unbatched shard");
+    let b = std::fs::read(&many).expect("read the batched shard");
+    assert_eq!(
+        a, b,
+        "a best-response shard written at --eval-batch 4 differs from the one written at 1"
+    );
+    let _ = std::fs::remove_file(&one);
+    let _ = std::fs::remove_file(&many);
+}
+
+/// Ordinary self-play is untouched, which is what let [`selfplay::SHARD_VERSION`] stay at 3.
+///
+/// A shard written before §6a existed carries no `br_opponent` key, and the reader defaults
+/// that to "no opponent, every decision is a target" — the meaning those shards already had.
+#[test]
+fn phase6a_an_ordinary_shard_carries_no_opponent_and_trains_on_both_seats() {
+    let plain = write_shard(4, 1, "no-br");
+    let shard = selfplay::Shard::read(&plain).expect("read the shard back");
+    assert_eq!(shard.br_opponent(), None);
+
+    // Every decision is a target, so the replay's count is the shard's own.
+    let set = selfplay::replay(&shard, 1, 1);
+    let total: usize = shard.games.iter().map(|g| g.samples.len()).sum();
+    assert_eq!(set.samples, total);
+
+    let br = write_br_shard(4, 1, 1, "random", "has-br");
+    let shard = selfplay::Shard::read(&br).expect("read the shard back");
+    assert_eq!(shard.br_opponent(), Some("random"));
+
+    let _ = std::fs::remove_file(&plain);
+    let _ = std::fs::remove_file(&br);
 }

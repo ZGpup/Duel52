@@ -3098,6 +3098,7 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
     let mut out_path: Option<String> = None;
     let mut generation = 0u32;
     let mut quiet = false;
+    let mut opponent: Option<String> = None;
     let mut sp = SelfPlayConfig::default();
 
     // Only the flags this command owns; everything else falls through to `parse_options`,
@@ -3125,6 +3126,8 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
                 sp.full_search_fraction = next_number(args, &mut i, "--full-search-fraction")?
             }
             "--cap-sims" => sp.cap_sims = next_number(args, &mut i, "--cap-sims")?,
+            // Best-response mode — `PLAN.md` §6a. Without it, self-play as it always was.
+            "--opponent" => opponent = Some(next_value(args, &mut i, "--opponent")?),
             "--quiet" => quiet = true,
             other => rest.push(other.to_string()),
         }
@@ -3154,6 +3157,23 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
         }
     }
 
+    // Best-response mode. The spec is parsed here so a bad one is an error before any game
+    // is played, and `rules_hash` is not checked against it for the same reason
+    // `Weights::load` does not: generation 1 of a warm-started run is legitimately
+    // cross-ruleset (`MODULAR_RULES.md` §6).
+    let br = opponent
+        .as_deref()
+        .map(duel52_engine::agents::AgentSpec::parse)
+        .transpose()?
+        .map(|opponent| selfplay::BrMode { opponent });
+    if let Some(b) = &br {
+        eprintln!(
+            "best-response mode: training against frozen {} — \
+             the learner takes P0 on even games and P1 on odd",
+            b.opponent.name()
+        );
+    }
+
     let out = std::path::PathBuf::from(&out_path);
     let report = selfplay::run(
         opts.config,
@@ -3166,6 +3186,7 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
         generation,
         &out,
         !quiet,
+        br.as_ref(),
     )?;
     print!("{}", report.report(&out));
     if report.max_slots_seen > opts.config.encoding_slots {
@@ -3206,13 +3227,24 @@ fn cmd_shard(args: &[String]) -> Result<(), String> {
     let started = std::time::Instant::now();
     let set = duel52_engine::selfplay::replay(&shard, threads, 1);
     let secs = started.elapsed().as_secs_f64();
-    if set.samples != shard.sample_count() {
+    // Checked on what the replay *consumed*, not on what it produced. A best-response shard
+    // legitimately yields about half as many targets as it holds decisions, because σ's seat
+    // is filtered out — so comparing the target count would fail on correct data.
+    if set.consumed != shard.sample_count() {
         return Err(format!(
-            "replay produced {} samples but the shard holds {} — the recorded trajectories \
+            "replay consumed {} of the shard's {} decisions — the recorded trajectories \
              do not match this engine build",
-            set.samples,
+            set.consumed,
             shard.sample_count()
         ));
+    }
+    if let Some(opponent) = shard.br_opponent() {
+        println!(
+            "\nbest-response shard against {opponent} — {} of {} decisions are the learner's \
+             and become targets; σ's are replayed and dropped",
+            set.samples,
+            shard.sample_count()
+        );
     }
     println!(
         "\nreplayed cleanly in {secs:.1}s — {} samples, obs_dim {}, action_dim {}",
