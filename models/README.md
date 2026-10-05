@@ -23,6 +23,7 @@ because depth is linear in the blocks where width is quadratic.
 | **[duel52-32c-24h-best.d52nn](duel52-32c-24h-best.d52nn)** — the default | `split` | 21 | 604,005 | `train-24h-32c`, 24 h on 32 rented cores, lane-equivariant `128 × 6` **from a random init** |
 | [duel52-32c-24h-gen039.d52nn](duel52-32c-24h-gen039.d52nn) — the same run's last generation | `split` | 21 | 604,005 | As above; generation 39, kept because it is **not** the same file as `best` |
 | [duel52-traps-32c-24h-gen063.d52nn](duel52-traps-32c-24h-gen063.d52nn) — **`two-blast-four-bomb` rules** | `split` | 21 | 604,005 | `train-24h-32c-mod-traps`, 24 h on 32 cores, lane `128 × 6` from a random init. **Not a canonical-rules agent** |
+| [duel52-base-32c-24h-gen025.d52nn](duel52-base-32c-24h-gen025.d52nn) — **`base` rules (shared deck)** | `base` | **34** | 856,374 | `train-24h-32c-base`, ~23.3 h on 32 cores, lane `128 × 6` from a random init. **Not a split-deck agent** |
 | [duel52-split-lane-gen032.d52nn](duel52-split-lane-gen032.d52nn) — superseded | `split` | 21 | 455,013 | Phase 4 `train-7h`, warm-started from `runs/sixth`, lane-equivariant trunk |
 | [duel52-split-gen031.d52nn](duel52-split-gen031.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-3h`, warm-started from gen022, lane augmentation |
 | [duel52-split-gen022.d52nn](duel52-split-gen022.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-2h`, warm-started from gen016 |
@@ -196,6 +197,59 @@ panel rows sat at 1.000 from early on and say nothing past that point. Its `log.
 comparison it exists for is the analysis document, planned in `run-plans/2026-09-29.md`: the
 same agent against `32c-24h-best` at 4096 simulations, first under canonical rules and then
 under its own.
+
+---
+
+## duel52-base-32c-24h-gen025.d52nn
+
+**The shared-deck agent** (`configs/rules/base.toml`): the rules as written, with one 52-card
+deck instead of the red/black split (`game_rules.md` §9). It is `train-24h-32c.toml`'s recipe
+on that ruleset, run on the slurm cluster as job 20 of `run-plans/2026-09-29.md`.
+
+⚠️ **Every command needs `--encoding-slots 34`**, the shared deck's legality bound, and it
+gets a different encoder from every other file here: `obs_dim` 6864, `action_dim` 5509. That is
+also why it is 3.3 MB rather than 2.3 MB. `duel52.nn inspect` without the flag reports it
+incompatible, which is the slot count talking and not a broken file. It carries a rules stamp
+(`base-2026-09/8e5b455c61d08e5d`), so it is refused under split-deck rules.
+
+### How it was made
+
+```bash
+.venv/bin/python -m duel52.train run --config configs/train-24h-32c-base.toml \
+    --run-dir runs/base-32c
+```
+
+| | |
+| --- | --- |
+| Config | `configs/train-24h-32c-base.toml` (in the run dir as `train.toml.used`) |
+| Started from | a **random init** |
+| Seed | `50000000` (self-play seeds 50,024,000–50,671,999) |
+| Rules | `base-2026-09/8e5b455c61d08e5d`, `base`, `encoding_slots = 34`, `stalemate_value = 0.0` |
+| Self-play | 24,000 games per generation at 256 simulations, playout-cap randomised to 32 for 3 decisions in 4 |
+| Gate | 512 games at 256 simulations, promote at **0.50**. The panel is `random` and `greedy` only |
+| Generations | **27**, 23 promoted, no resumes. **Generation 25 is this file**, and `best` |
+| Games | 648,000 self-play games, 88.7M positions |
+| Wall clock | 23.3 h on 32 cores (the sum of per-generation times in `log.jsonl`) |
+| Network | lane-equivariant, width 128, 6 blocks, value head 128 → 856,374 parameters |
+| `obs_layout_hash` / `action_layout_hash` | `87b56d0a4126b0e1` / `2b4230ac14151679` |
+| SHA-256 | `0906afefab41413ca30bd93f04437f0d86a3cca85bda19a56a61d230c6f77221` |
+
+⚠️ **Trained under the old 10-pair rule.** The cluster checkout was cut before `0489f53`
+(a pair of 10s deals 2 to each target, not 1 + 1). That commit moves neither `rules_hash` nor a
+layout hash, so nothing in the file records it.
+
+It got 27 generations in the clock against the mod-traps run's 63. Each generation took
+~51 minutes, ~36 of them self-play, against ~24 minutes for a mod-traps generation. Why is not
+measured; the wider encoder and a longer game (136 decisions) are the suspects. The gate's
+decisive score went 0.996 at generation 1, 0.58 at 10, 0.51–0.56 from 11 on, and gens 26 and
+27 were refused at 0.493 and 0.497. Both panel rows sat at 1.000 from generation 10.
+**Self-play favours the first player**: P0 won 57–58% from generation 13 on, against ~50% in
+the first ten generations. Under the split deck the paired self-play corpora sit near 50/50.
+
+### What it is worth
+
+**Not measured yet.** No other shipped agent plays these rules. The log's suggested next step
+is the hand-written ladder under `configs/rules/base.toml` at `--encoding-slots 34`.
 
 ---
 

@@ -551,8 +551,9 @@ A seventh file, **`traps-32c-24h-gen063`**, is not one of these roots. It plays 
 the same trunk as `32c-24h-best` and carries a rules stamp, so it is refused under canonical
 rules except by `analyze` / `card-value --allow-cross-ruleset`. `models/README.md` has its
 provenance. `train-24h-32c-base` is the same recipe on the shared-deck `configs/rules/base.toml`,
-at `encoding_slots = 34` (that deck's legality bound), and `run-plans/` holds the dated plans
-for runs on a friend's slurm cluster.
+at `encoding_slots = 34` (that deck's legality bound), and produced the eighth file,
+**`base-32c-24h-gen025`**, which needs `--encoding-slots 34` on every command. `run-plans/`
+holds the dated plans for runs on a friend's slurm cluster.
 
 The numbering `016 → 022 → 031 → 032` is for readability and **not** because each is one step
 past the last. `32c-24h-*` is named for the box instead, because it is the first checkpoint
