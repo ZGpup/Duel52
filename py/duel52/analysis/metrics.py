@@ -828,16 +828,26 @@ def pairs(corpora: List[Corpus], ctx: Context) -> Section:
 
 @metric
 def deaths(corpora: List[Corpus], ctx: Context) -> Section:
+    # A face-down card with a death trigger that springs face-up instead of dying (§6) is
+    # counted as having died face-down at that moment, and whatever happens to it afterwards
+    # is ignored. The trap is the card's death trigger firing, the same event that a 2's
+    # Blast or a 4's Bomb fires on when it really does die, so this is what puts the 3 on the
+    # same footing as them. Counting only the later face-up kill would read 1.000 for every
+    # springing rank and say nothing about how often its trap was triggered.
+    def dead(p: Prepared, i: int) -> bool:
+        return p.c_kind[i] == "trap" or p.c_death[i] is not None
+
+    def died_up(p: Prepared, i: int) -> float:
+        return 0.0 if p.c_kind[i] == "trap" else float(p.c_died_up[i])
+
     def face_up_share(p: Prepared, rank: int) -> Estimate:
-        rows = [i for i in p.card_rows(rank) if p.c_death[i] is not None]
-        return stats.clustered(
-            [float(p.c_died_up[i]) for i in rows], [p.c_deal[i] for i in rows]
-        )
+        rows = [i for i in p.card_rows(rank) if dead(p, i)]
+        return stats.clustered([died_up(p, i) for i in rows], [p.c_deal[i] for i in rows])
 
     def death_rate(p: Prepared, rank: int) -> Estimate:
         rows = p.card_rows(rank)
         return stats.clustered(
-            [1.0 if p.c_death[i] is not None else 0.0 for i in rows],
+            [1.0 if dead(p, i) else 0.0 for i in rows],
             [p.c_deal[i] for i in rows],
         )
 
@@ -847,16 +857,14 @@ def deaths(corpora: List[Corpus], ctx: Context) -> Section:
     rows = []
     for corpus in corpora:
         p = ctx.of(corpus)
-        dead = [i for i in range(len(p.c_rank)) if p.c_death[i] is not None]
-        share_up = stats.clustered(
-            [float(p.c_died_up[i]) for i in dead], [p.c_deal[i] for i in dead]
-        )
+        died = [i for i in range(len(p.c_rank)) if dead(p, i)]
+        share_up = stats.clustered([died_up(p, i) for i in died], [p.c_deal[i] for i in died])
         entered = len(p.c_rank)
         rows.append(
             [
                 corpus.label,
-                f"{len(dead) / max(corpus.n_games, 1):.2f}",
-                f"{100 * len(dead) / max(entered, 1):.1f}%",
+                f"{len(died) / max(corpus.n_games, 1):.2f}",
+                f"{100 * len(died) / max(entered, 1):.1f}%",
                 share_up.format(4),
                 f"{1 - share_up.mean:.4f}",
             ]
@@ -878,10 +886,12 @@ def deaths(corpora: List[Corpus], ctx: Context) -> Section:
     if sprang:
         which = ", ".join(f"**{r}**" for r in sprang)
         trigger_note = (
-            f"\n\nOne group of ranks cannot die face-down at all: a face-down card with a "
-            f"death trigger springs face-up instead of dying (§6), so it is either killed "
-            f"face-up later or not killed at all. In these corpora that is {which}, which is "
-            f"why they read 1.000 below."
+            f"\n\nOne group of ranks never strictly dies face-down: a face-down card with a "
+            f"death trigger springs face-up instead of dying (§6) and stays on the board. In "
+            f"these corpora that is {which}. Here the spring **counts as that card's death, "
+            f"face-down**, and anything that happens to it afterwards is not counted again — "
+            f"the trap firing is the same event as a Blast or a Bomb going off on a real "
+            f"death, so this keeps those ranks comparable."
         )
     else:
         trigger_note = (

@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 17:24 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-4096.html`](two-blast-four-bomb-4096.html)
+Generated 2026-10-05 22:07 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-4096.html`](two-blast-four-bomb-4096.html)
 
 - **variant** — split
 - **ruleset** — two-blast-four-bomb/e108e420b08c8675
@@ -380,18 +380,18 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
 
-One group of ranks cannot die face-down at all: a face-down card with a death trigger springs face-up instead of dying (§6), so it is either killed face-up later or not killed at all. In these corpora that is **3**, which is why they read 1.000 below.
+One group of ranks never strictly dies face-down: a face-down card with a death trigger springs face-up instead of dying (§6) and stays on the board. In these corpora that is **3**. Here the spring **counts as that card's death, face-down**, and anything that happens to it afterwards is not counted again — the trap firing is the same event as a Blast or a Bomb going off on a real death, so this keeps those ranks comparable.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 32.88 | 79.2% | 0.8811 ± 0.0016 | 0.1189 |
-| 32c-24h-best@4096 | 33.03 | 80.3% | 0.9435 ± 0.0012 | 0.0565 |
+| traps-32c-24h-gen063@4096 | 33.07 | 79.6% | 0.8480 ± 0.0018 | 0.1520 |
+| 32c-24h-best@4096 | 33.23 | 80.7% | 0.9118 ± 0.0015 | 0.0882 |
 
 | rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.971 ± 0.003 | 17,227 | 0.976 ± 0.002 | 17,699 |
 | 2 | Blast | 0.458 ± 0.008 | 15,667 | 0.876 ± 0.006 | 15,541 |
-| 3 | Trap | 1.000 ± 0.000 | 14,400 | 1.000 ± 0.000 | 13,669 |
+| 3 | Trap | 0.559 ± 0.009 | 15,550 | 0.562 ± 0.009 | 14,894 |
 | 4 | Bomb | 0.548 ± 0.009 | 15,864 | 0.836 ± 0.006 | 15,300 |
 | 5 | Flip | 0.910 ± 0.005 | 14,804 | 0.930 ± 0.004 | 14,906 |
 | 6 | Freeze | 0.923 ± 0.005 | 13,542 | 0.912 ± 0.005 | 13,086 |
@@ -409,7 +409,7 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 |---|---|---:|---:|
 | A | Action | 0.873 ± 0.005 | 0.893 ± 0.005 |
 | 2 | Blast | 0.801 ± 0.006 | 0.803 ± 0.006 |
-| 3 | Trap | 0.737 ± 0.007 | 0.731 ± 0.007 |
+| 3 | Trap | 0.796 ± 0.006 | 0.797 ± 0.006 |
 | 4 | Bomb | 0.805 ± 0.006 | 0.780 ± 0.006 |
 | 5 | Flip | 0.754 ± 0.006 | 0.771 ± 0.006 |
 | 6 | Freeze | 0.700 ± 0.006 | 0.692 ± 0.007 |

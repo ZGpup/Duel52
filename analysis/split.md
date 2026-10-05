@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-09-11 00:11 UTC · corpus schema 1 · figures in [`split.html`](split.html)
+Generated 2026-10-05 22:07 UTC · corpus schema 1 · figures in [`split.html`](split.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -32,12 +32,12 @@ Every agent plays **itself**. Intervals are 95% and clustered on the deal, since
 
 ## Corpora
 
-One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. A deal is played twice with the seats swapped, so games = 2 × deals.
+One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. *Trained on* is the ruleset the checkpoint was stamped with; ⚠️ marks a control that played rules it was not trained on (`duel52 analyze --allow-cross-ruleset`). A deal is played twice with the seats swapped, so games = 2 × deals.
 
-| model | agent | games | deals | chunks | card rows | games/sec | cpu time |
-|---|---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | netmcts:models/duel52-split-gen031.d52nn@1000 | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
-| lane-gen032@1000 | netmcts:models/duel52-split-lane-gen032.d52nn@1000 | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
+| model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| gen031@1000 | netmcts:models/duel52-split-gen031.d52nn@1000 | — | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
+| lane-gen032@1000 | netmcts:models/duel52-split-lane-gen032.d52nn@1000 | — | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
 
 ## First vs second player
 
@@ -379,18 +379,18 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
 
-One group of ranks cannot die face-down at all: a face-down card with a death trigger springs face-up instead of dying (§6), so it is either killed face-up later or not killed at all. In these corpora that is **3**, which is why they read 1.000 below.
+One group of ranks never strictly dies face-down: a face-down card with a death trigger springs face-up instead of dying (§6) and stays on the board. In these corpora that is **3**. Here the spring **counts as that card's death, face-down**, and anything that happens to it afterwards is not counted again — the trap firing is the same event as a Blast or a Bomb going off on a real death, so this keeps those ranks comparable.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| gen031@1000 | 34.19 | 83.9% | 0.9409 ± 0.0019 | 0.0591 |
-| lane-gen032@1000 | 33.37 | 81.1% | 0.9499 ± 0.0017 | 0.0501 |
+| gen031@1000 | 34.30 | 84.2% | 0.9168 ± 0.0024 | 0.0832 |
+| lane-gen032@1000 | 33.51 | 81.4% | 0.9274 ± 0.0021 | 0.0726 |
 
 | rank | power | gen031@1000 | n | lane-gen032@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.967 ± 0.005 | 5,831 | 0.982 ± 0.004 | 5,685 |
 | 2 | View | 0.885 ± 0.009 | 5,534 | 0.882 ± 0.009 | 4,982 |
-| 3 | Trap | 1.000 ± 0.000 | 4,333 | 1.000 ± 0.000 | 4,663 |
+| 3 | Trap | 0.636 ± 0.014 | 4,565 | 0.692 ± 0.013 | 4,938 |
 | 4 | Foresight | 0.889 ± 0.009 | 5,313 | 0.894 ± 0.009 | 4,349 |
 | 5 | Flip | 0.915 ± 0.008 | 5,070 | 0.927 ± 0.008 | 5,051 |
 | 6 | Freeze | 0.934 ± 0.007 | 5,010 | 0.914 ± 0.008 | 5,161 |
@@ -408,7 +408,7 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 |---|---|---:|---:|
 | A | Action | 0.914 ± 0.007 | 0.897 ± 0.008 |
 | 2 | View | 0.856 ± 0.009 | 0.785 ± 0.011 |
-| 3 | Trap | 0.751 ± 0.011 | 0.734 ± 0.011 |
+| 3 | Trap | 0.791 ± 0.011 | 0.778 ± 0.011 |
 | 4 | Foresight | 0.838 ± 0.009 | 0.720 ± 0.011 |
 | 5 | Flip | 0.810 ± 0.009 | 0.812 ± 0.010 |
 | 6 | Freeze | 0.799 ± 0.010 | 0.802 ± 0.010 |
