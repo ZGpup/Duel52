@@ -170,6 +170,16 @@ class Prepared:
             return self.c_death[i]
         return self.c_last_ply[i]
 
+    # A card killed face-down that came back face-up (`faceup_kind == "trap"`) is counted
+    # as killed face-down, once, and nothing that happens to it afterwards is counted again.
+    # That puts it on the same footing as a card killed face-down that stayed dead, so the
+    # analysis needs no knowledge of which ranks can come back.
+    def killed(self, i: int) -> bool:
+        return self.c_kind[i] == "trap" or self.c_death[i] is not None
+
+    def killed_face_down(self, i: int) -> bool:
+        return self.c_kind[i] == "trap" or (self.c_up[i] is None and self.c_death[i] is not None)
+
 
 def rank_estimates(
     corpora: Sequence[Corpus],
@@ -238,7 +248,9 @@ def rank_series(
     return out
 
 
-FATE_COLOURS = [f"var(--fate-{i + 1})" for i in range(5)]
+# Slot 3 was "sprang its trap", now folded into "killed face-down"; skipping it keeps every
+# remaining outcome the colour it had.
+FATE_COLOURS = [f"var(--fate-{i})" for i in (1, 2, 4, 5)]
 
 
 # ==================================================================== metrics ==
@@ -449,8 +461,9 @@ def flip_turn(corpora: List[Corpus], ctx: Context) -> Section:
         "flip-turn",
         "Average card flip turn",
         "The turn a card goes face-up. The main table counts **only flips its owner chose** "
-        "— a card turned up by a 5's cascade or by springing a 3's Trap went face-up without "
-        "anyone deciding to, and averaging those in answers a different question. Base cards "
+        "— a card turned up by a cascade or by coming back after being killed went face-up "
+        "without anyone deciding to, and averaging those in answers a different question. "
+        "Base cards "
         "are tabled separately: they cannot be flipped before the unlock, so their timing is "
         "a fact about the unlock rather than about the card.",
         [
@@ -828,26 +841,16 @@ def pairs(corpora: List[Corpus], ctx: Context) -> Section:
 
 @metric
 def deaths(corpora: List[Corpus], ctx: Context) -> Section:
-    # A face-down card with a death trigger that springs face-up instead of dying (§6) is
-    # counted as having died face-down at that moment, and whatever happens to it afterwards
-    # is ignored. The trap is the card's death trigger firing, the same event that a 2's
-    # Blast or a 4's Bomb fires on when it really does die, so this is what puts the 3 on the
-    # same footing as them. Counting only the later face-up kill would read 1.000 for every
-    # springing rank and say nothing about how often its trap was triggered.
-    def dead(p: Prepared, i: int) -> bool:
-        return p.c_kind[i] == "trap" or p.c_death[i] is not None
-
-    def died_up(p: Prepared, i: int) -> float:
-        return 0.0 if p.c_kind[i] == "trap" else float(p.c_died_up[i])
-
     def face_up_share(p: Prepared, rank: int) -> Estimate:
-        rows = [i for i in p.card_rows(rank) if dead(p, i)]
-        return stats.clustered([died_up(p, i) for i in rows], [p.c_deal[i] for i in rows])
+        rows = [i for i in p.card_rows(rank) if p.killed(i)]
+        return stats.clustered(
+            [0.0 if p.killed_face_down(i) else 1.0 for i in rows], [p.c_deal[i] for i in rows]
+        )
 
     def death_rate(p: Prepared, rank: int) -> Estimate:
         rows = p.card_rows(rank)
         return stats.clustered(
-            [1.0 if dead(p, i) else 0.0 for i in rows],
+            [1.0 if p.killed(i) else 0.0 for i in rows],
             [p.c_deal[i] for i in rows],
         )
 
@@ -857,8 +860,10 @@ def deaths(corpora: List[Corpus], ctx: Context) -> Section:
     rows = []
     for corpus in corpora:
         p = ctx.of(corpus)
-        died = [i for i in range(len(p.c_rank)) if dead(p, i)]
-        share_up = stats.clustered([died_up(p, i) for i in died], [p.c_deal[i] for i in died])
+        died = [i for i in range(len(p.c_rank)) if p.killed(i)]
+        share_up = stats.clustered(
+            [0.0 if p.killed_face_down(i) else 1.0 for i in died], [p.c_deal[i] for i in died]
+        )
         entered = len(p.c_rank)
         rows.append(
             [
@@ -870,41 +875,12 @@ def deaths(corpora: List[Corpus], ctx: Context) -> Section:
             ]
         )
 
-    # Which ranks have a death trigger is a property of the *ruleset*, so it is read off the
-    # corpus rather than asserted: a rank sprang a trap if some card of it ever went face-up
-    # that way. A ruleset that ablates the 3 then says so instead of repeating the canonical
-    # claim, which under that ruleset is false.
-    sprang = sorted(
-        {
-            corpora[0].ranks[ctx.of(corpus).c_rank[i]]
-            for corpus in corpora
-            for i in range(len(ctx.of(corpus).c_rank))
-            if ctx.of(corpus).c_kind[i] == "trap"
-        },
-        key=corpora[0].ranks.index,
-    )
-    if sprang:
-        which = ", ".join(f"**{r}**" for r in sprang)
-        trigger_note = (
-            f"\n\nOne group of ranks never strictly dies face-down: a face-down card with a "
-            f"death trigger springs face-up instead of dying (§6) and stays on the board. In "
-            f"these corpora that is {which}. Here the spring **counts as that card's death, "
-            f"face-down**, and anything that happens to it afterwards is not counted again — "
-            f"the trap firing is the same event as a Blast or a Bomb going off on a real "
-            f"death, so this keeps those ranks comparable."
-        )
-    else:
-        trigger_note = (
-            "\n\nNo rank in this ruleset has a death trigger, so nothing springs face-up "
-            "when it is killed and every rank can die face-down."
-        )
     return Section(
         "deaths",
         "How cards die: face-up or face-down",
         "Every card that entered play and was killed, split by which side it was showing "
-        "when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so "
-        "dying face-down means its power never did anything — the flip that would have paid "
-        "for it never happened." + trigger_note,
+        "when it was killed. A card killed face-down that comes back face-up counts as "
+        "killed face-down, once — it is not counted again if it is killed later.",
         [
             Table(["model", "deaths per game", "share of cards that die",
                    "died face-up", "died face-down"], rows),
@@ -931,8 +907,7 @@ def deaths(corpora: List[Corpus], ctx: Context) -> Section:
 FATES = [
     ("flipped by choice", lambda p, i: p.c_kind[i] == "chose"),
     ("flipped by a cascade", lambda p, i: p.c_kind[i] == "cascade"),
-    ("sprang its trap", lambda p, i: p.c_kind[i] == "trap"),
-    ("killed face-down", lambda p, i: p.c_up[i] is None and p.c_death[i] is not None),
+    ("killed face-down", lambda p, i: p.killed_face_down(i)),
     ("face-down at the end", lambda p, i: p.c_up[i] is None and p.c_death[i] is None),
 ]
 
@@ -950,7 +925,7 @@ def fates(corpora: List[Corpus], ctx: Context) -> Section:
         ]
         overall_rows.append(
             [corpus.label] + [f"{s:.3f}" for s in shares]
-            + [f"{shares[0] + shares[1] + shares[2]:.3f}"]
+            + [f"{shares[0] + shares[1]:.3f}"]
         )
         layers = []
         for (name, test), _ in zip(FATES, range(len(FATES))):
@@ -978,14 +953,17 @@ def fates(corpora: List[Corpus], ctx: Context) -> Section:
     def flipped_ever(p: Prepared, rank: int) -> Estimate:
         rows = p.card_rows(rank, base=False)
         return stats.clustered(
-            [1.0 if p.c_up[i] is not None else 0.0 for i in rows],
+            [
+                1.0 if p.c_up[i] is not None and not p.killed_face_down(i) else 0.0
+                for i in rows
+            ],
             [p.c_deal[i] for i in rows],
         )
 
     def killed_hidden(p: Prepared, rank: int) -> Estimate:
         rows = p.card_rows(rank, base=False)
         return stats.clustered(
-            [1.0 if (p.c_up[i] is None and p.c_death[i] is not None) else 0.0 for i in rows],
+            [1.0 if p.killed_face_down(i) else 0.0 for i in rows],
             [p.c_deal[i] for i in rows],
         )
 
@@ -994,8 +972,9 @@ def fates(corpora: List[Corpus], ctx: Context) -> Section:
         "What becomes of a face-down card",
         "Every card is played face-down, so this is the whole population: of the cards you "
         "put on the board, how many ever come up, how many are killed before they do, and "
-        "how many are still hidden when the game ends. The five outcomes partition the "
-        "cards played from hand — base cards are excluded, since nobody chose to play them.",
+        "how many are still hidden when the game ends. The four outcomes partition the "
+        "cards played from hand — base cards are excluded, since nobody chose to play them. "
+        "A card killed face-down that comes back face-up counts as killed face-down.",
         [
             Table(
                 ["model"] + [name for name, _ in FATES] + ["ever face-up"],
@@ -1003,10 +982,10 @@ def fates(corpora: List[Corpus], ctx: Context) -> Section:
             ),
             rank_table(corpora, rank_estimates(corpora, ctx, flipped_ever), places=3,
                        with_n=True,
-                       caption="Share of each rank played from hand that was ever face-up, "
-                       "by any cause."),
+                       caption="Share of each rank played from hand that was flipped "
+                       "face-up, by choice or by a cascade."),
             rank_table(corpora, rank_estimates(corpora, ctx, killed_hidden), places=3,
-                       caption="Share killed while still face-down — the power never fired."),
+                       caption="Share killed while still face-down."),
         ]
         + figures,
     )

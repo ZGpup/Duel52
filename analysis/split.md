@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 22:07 UTC · corpus schema 1 · figures in [`split.html`](split.html)
+Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split.html`](split.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -88,7 +88,7 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 ## Average card flip turn
 
-The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a 5's cascade or by springing a 3's Trap went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
+The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a cascade or by coming back after being killed went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
@@ -377,9 +377,7 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 ## How cards die: face-up or face-down
 
-Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
-
-One group of ranks never strictly dies face-down: a face-down card with a death trigger springs face-up instead of dying (§6) and stays on the board. In these corpora that is **3**. Here the spring **counts as that card's death, face-down**, and anything that happens to it afterwards is not counted again — the trap firing is the same event as a Blast or a Bomb going off on a real death, so this keeps those ranks comparable.
+Every card that entered play and was killed, split by which side it was showing when it was killed. A card killed face-down that comes back face-up counts as killed face-down, once — it is not counted again if it is killed later.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
@@ -426,18 +424,18 @@ One group of ranks never strictly dies face-down: a face-down card with a death 
 
 ## What becomes of a face-down card
 
-Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The five outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them.
+Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The four outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them. A card killed face-down that comes back face-up counts as killed face-down.
 
-| model | flipped by choice | flipped by a cascade | sprang its trap | killed face-down | face-down at the end | ever face-up |
-|---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | 0.924 | 0.018 | 0.020 | 0.025 | 0.013 | 0.962 |
-| lane-gen032@1000 | 0.878 | 0.056 | 0.019 | 0.029 | 0.018 | 0.954 |
+| model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
+|---|---:|---:|---:|---:|---:|
+| gen031@1000 | 0.924 | 0.018 | 0.046 | 0.013 | 0.941 |
+| lane-gen032@1000 | 0.878 | 0.056 | 0.048 | 0.018 | 0.934 |
 
 | rank | power | gen031@1000 | n | lane-gen032@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.994 ± 0.002 | 5,448 | 0.997 ± 0.002 | 5,405 |
 | 2 | View | 0.903 ± 0.008 | 5,612 | 0.873 ± 0.009 | 5,489 |
-| 3 | Trap | 0.933 ± 0.007 | 4,773 | 0.944 ± 0.007 | 5,354 |
+| 3 | Trap | 0.638 ± 0.015 | 4,773 | 0.689 ± 0.013 | 5,354 |
 | 4 | Foresight | 0.916 ± 0.008 | 5,444 | 0.873 ± 0.009 | 5,148 |
 | 5 | Flip | 0.942 ± 0.006 | 5,301 | 0.947 ± 0.006 | 5,261 |
 | 6 | Freeze | 0.956 ± 0.006 | 5,360 | 0.919 ± 0.008 | 5,525 |
@@ -449,13 +447,13 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.963 ± 0.005 | 5,039 | 0.979 ± 0.004 | 5,315 |
 | K | Empower | 0.944 ± 0.006 | 5,274 | 0.937 ± 0.007 | 5,460 |
 
-*Share of each rank played from hand that was ever face-up, by any cause.*
+*Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
 | rank | power | gen031@1000 | lane-gen032@1000 |
 |---|---|---:|---:|
 | A | Action | 0.005 ± 0.002 | 0.003 ± 0.001 |
 | 2 | View | 0.080 ± 0.007 | 0.084 ± 0.008 |
-| 3 | Trap | 0.000 ± 0.000 | 0.000 ± 0.000 |
+| 3 | Trap | 0.295 ± 0.014 | 0.254 ± 0.012 |
 | 4 | Foresight | 0.067 ± 0.007 | 0.064 ± 0.007 |
 | 5 | Flip | 0.042 ± 0.005 | 0.046 ± 0.006 |
 | 6 | Freeze | 0.027 ± 0.005 | 0.057 ± 0.006 |
@@ -467,7 +465,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.017 ± 0.004 | 0.011 ± 0.003 |
 | K | Empower | 0.045 ± 0.006 | 0.051 ± 0.006 |
 
-*Share killed while still face-down — the power never fired.*
+*Share killed while still face-down.*
 
 *The 2 figures are in [`split.html`](split.html#what-becomes-of-a-face-down-card).*
 

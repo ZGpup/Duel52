@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 22:07 UTC · corpus schema 1 · figures in [`split-64.html`](split-64.html)
+Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split-64.html`](split-64.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -92,7 +92,7 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 ## Average card flip turn
 
-The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a 5's cascade or by springing a 3's Trap went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
+The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a cascade or by coming back after being killed went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
@@ -385,9 +385,7 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 ## How cards die: face-up or face-down
 
-Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
-
-One group of ranks never strictly dies face-down: a face-down card with a death trigger springs face-up instead of dying (§6) and stays on the board. In these corpora that is **3**. Here the spring **counts as that card's death, face-down**, and anything that happens to it afterwards is not counted again — the trap firing is the same event as a Blast or a Bomb going off on a real death, so this keeps those ranks comparable.
+Every card that entered play and was killed, split by which side it was showing when it was killed. A card killed face-down that comes back face-up counts as killed face-down, once — it is not counted again if it is killed later.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
@@ -435,19 +433,19 @@ One group of ranks never strictly dies face-down: a face-down card with a death 
 
 ## What becomes of a face-down card
 
-Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The five outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them.
+Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The four outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them. A card killed face-down that comes back face-up counts as killed face-down.
 
-| model | flipped by choice | flipped by a cascade | sprang its trap | killed face-down | face-down at the end | ever face-up |
-|---|---:|---:|---:|---:|---:|---:|
-| gen031@64 | 0.947 | 0.008 | 0.009 | 0.022 | 0.015 | 0.964 |
-| lane-gen032@64 | 0.897 | 0.040 | 0.013 | 0.030 | 0.021 | 0.949 |
-| 32c-24h-best@64 | 0.868 | 0.050 | 0.022 | 0.037 | 0.022 | 0.940 |
+| model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
+|---|---:|---:|---:|---:|---:|
+| gen031@64 | 0.947 | 0.008 | 0.031 | 0.015 | 0.955 |
+| lane-gen032@64 | 0.897 | 0.040 | 0.043 | 0.021 | 0.936 |
+| 32c-24h-best@64 | 0.868 | 0.050 | 0.059 | 0.022 | 0.918 |
 
 | rank | power | gen031@64 | n | lane-gen032@64 | n | 32c-24h-best@64 | n |
 |---|---|---:|---:|---:|---:|---:|---:|
 | A | Action | 0.991 ± 0.003 | 5,445 | 0.995 ± 0.002 | 5,375 | 0.988 ± 0.003 | 5,401 |
 | 2 | View | 0.942 ± 0.007 | 5,637 | 0.864 ± 0.010 | 5,431 | 0.933 ± 0.007 | 5,393 |
-| 3 | Trap | 0.917 ± 0.008 | 4,490 | 0.933 ± 0.007 | 5,347 | 0.970 ± 0.005 | 4,894 |
+| 3 | Trap | 0.779 ± 0.013 | 4,490 | 0.765 ± 0.013 | 5,347 | 0.660 ± 0.015 | 4,894 |
 | 4 | Foresight | 0.948 ± 0.006 | 5,429 | 0.859 ± 0.010 | 4,978 | 0.874 ± 0.010 | 5,433 |
 | 5 | Flip | 0.956 ± 0.006 | 5,305 | 0.947 ± 0.006 | 5,147 | 0.915 ± 0.008 | 5,212 |
 | 6 | Freeze | 0.935 ± 0.007 | 5,258 | 0.921 ± 0.008 | 5,514 | 0.848 ± 0.011 | 5,046 |
@@ -459,13 +457,13 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.924 ± 0.008 | 4,746 | 0.957 ± 0.006 | 5,132 | 0.919 ± 0.008 | 5,316 |
 | K | Empower | 0.956 ± 0.006 | 5,094 | 0.933 ± 0.007 | 5,403 | 0.905 ± 0.009 | 5,268 |
 
-*Share of each rank played from hand that was ever face-up, by any cause.*
+*Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
 | rank | power | gen031@64 | lane-gen032@64 | 32c-24h-best@64 |
 |---|---|---:|---:|---:|
 | A | Action | 0.009 ± 0.003 | 0.004 ± 0.002 | 0.012 ± 0.003 |
 | 2 | View | 0.051 ± 0.006 | 0.091 ± 0.008 | 0.044 ± 0.006 |
-| 3 | Trap | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.000 ± 0.000 |
+| 3 | Trap | 0.138 ± 0.011 | 0.169 ± 0.011 | 0.309 ± 0.014 |
 | 4 | Foresight | 0.037 ± 0.005 | 0.062 ± 0.007 | 0.084 ± 0.008 |
 | 5 | Flip | 0.025 ± 0.004 | 0.045 ± 0.006 | 0.063 ± 0.007 |
 | 6 | Freeze | 0.044 ± 0.006 | 0.055 ± 0.006 | 0.060 ± 0.007 |
@@ -477,7 +475,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.040 ± 0.006 | 0.021 ± 0.004 | 0.042 ± 0.006 |
 | K | Empower | 0.032 ± 0.005 | 0.053 ± 0.006 | 0.074 ± 0.008 |
 
-*Share killed while still face-down — the power never fired.*
+*Share killed while still face-down.*
 
 *The 3 figures are in [`split-64.html`](split-64.html#what-becomes-of-a-face-down-card).*
 
