@@ -16,7 +16,9 @@
 
 use std::io::{self, Write};
 
-use duel52_engine::display::{card_number, card_token, column_slots, describe_move, render_focus, Focus};
+use duel52_engine::display::{
+    card_number, card_token, column_slots, describe_move, render_focus, Focus, TOKEN_WIDTH,
+};
 use duel52_engine::sandbox::{Face, Op, Question, Sandbox, Step};
 use duel52_engine::{AgentSpec, CardId, GameState, Player, Rank};
 
@@ -497,10 +499,12 @@ impl Editor {
                 };
                 self.op(Op::Place { lane, owner, face, rank: pick })?;
                 let id = self.state().lanes[lane].side(owner).last().expect("just placed").id;
-                // An unseen card on their side was played from their hand. Saying so here
-                // keeps the pile count honest without a second keypress to forget.
+                // A new card on their side was played from their hand, whether it is still
+                // face-down or they have flipped it since: base cards are already on the
+                // board. Saying so here keeps the pile count honest without a second
+                // keypress to forget.
                 let them = self.me().other();
-                if owner == them && pick.is_none() && !self.state().hands[them.idx()].is_empty() {
+                if owner == them && !self.state().hands[them.idx()].is_empty() {
                     self.op(Op::OpponentHand { delta: -1 })?;
                     self.group_last(2);
                     self.message = "placed, and one card taken from their hand (u undoes both)".into();
@@ -627,7 +631,24 @@ impl Editor {
             },
         }
 
-        let left: Vec<String> = render_focus(state, Some(me), &focus).lines().map(str::to_string).collect();
+        let mut left: Vec<String> = render_focus(state, Some(me), &focus).lines().map(str::to_string).collect();
+        // A new-card slot has no card to light up, and the lane heading alone does not say
+        // whose side it is on. So draw the slot itself: a row just above the front line for
+        // theirs, just below it for yours, in the board's own grid.
+        if let (Target::NewCard { lane, owner }, Pane::Board, Mode::Edit) = (target, self.pane, &self.mode) {
+            if let Some(front) = left.iter().position(|l| l.contains('╪')) {
+                let cell = TOKEN_WIDTH + 4;
+                let row = (0..state.lanes.len())
+                    .map(|l| match l == lane {
+                        true => format!("{RED}{:<cell$}{RESET}", "  + here"),
+                        false => " ".repeat(cell),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("│");
+                let at = if owner == me { front + 1 } else { front };
+                left.insert(at, format!("  {row}"));
+            }
+        }
         let right = self.sidebar(target);
         let width = left.iter().map(|l| visible(l)).max().unwrap_or(0) + 4;
 
