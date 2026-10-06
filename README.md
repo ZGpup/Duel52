@@ -234,7 +234,9 @@ puts a face-down card's rank in the discard. Those moves ask you what the card i
 apply, so nothing in the sandbox ever comes from a made-up card.
 
 `u` undoes, and `w` saves the position as a short text file of edits. `--load <file>` reopens
-it. The pile size is never entered. It is whatever the deck holds that is nowhere else, so if
+it under the rules saved in it, so it needs no `--config`. A rule flag beside `--load` replaces
+the saved rule: if the game turns out to use the discarding 2, `--load <file> --two-power
+discard` replays every 2 already entered as a discard. The pile size is never entered. It is whatever the deck holds that is nowhere else, so if
 it disagrees with the real game's pile, something was entered wrong.
 
 The model only ever sees what you can see. The cards you cannot see are filled from the ranks

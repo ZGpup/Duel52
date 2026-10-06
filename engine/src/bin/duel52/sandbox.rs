@@ -22,7 +22,7 @@ use duel52_engine::display::{
 use duel52_engine::sandbox::{Face, Op, Question, Sandbox, Step};
 use duel52_engine::{AgentSpec, CardId, GameState, Player, Rank};
 
-use super::{escape_final, parse_options_with, read_byte, Advisor, RawMode};
+use super::{escape_final, parse_options_from, read_byte, Advisor, RawMode};
 
 const HELP: &str = "\
  move ←↑↓→ · Tab sidebar · pick a rank: A 2-9 0(=10) J Q K, ? unknown · Enter place/reveal · ⌫ drop pick
@@ -58,13 +58,20 @@ pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
         AgentSpec::NetMcts { checkpoint, .. } | AgentSpec::NetPolicy { checkpoint } => checkpoint.clone(),
         other => return Err(format!("--agent must be a network, and `{}` is not one", other.name())),
     };
-    let opts = parse_options_with(&rest, &[&checkpoint])?;
+    // A loaded file brings its own rules, and a rule flag beside `--load` overrides them —
+    // `--two-power discard` replays every 2 already in the file as a discard.
+    let loaded = match &load {
+        Some(path) => Some(std::fs::read_to_string(path).map_err(|e| format!("cannot read `{path}`: {e}"))?),
+        None => None,
+    };
+    let base = match &loaded {
+        Some(text) => Sandbox::config_in_text(text)?,
+        None => duel52_engine::GameConfig::default(),
+    };
+    let opts = parse_options_from(&rest, &[&checkpoint], base)?;
 
-    let sandbox = match &load {
-        Some(path) => {
-            let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read `{path}`: {e}"))?;
-            Sandbox::from_text(&text, Some(opts.config.encoding_slots))?
-        }
+    let sandbox = match &loaded {
+        Some(text) => Sandbox::from_text(text, Some(opts.config))?,
         None => Sandbox::new(opts.config, opts.human)?,
     };
     let advisor = Advisor::new(&agent, opts.hint.unwrap_or(5), &sandbox.state().config, opts.seed)?;

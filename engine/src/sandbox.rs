@@ -845,46 +845,55 @@ impl Sandbox {
         out
     }
 
-    /// Read [`Sandbox::to_text`] back. `slots` overrides the file's `encoding_slots`, since
-    /// that belongs to the model being asked rather than to the game.
-    pub fn from_text(text: &str, slots: Option<usize>) -> Result<Sandbox, String> {
-        let mut lines = text.lines();
-        if lines.next().map(str::trim) != Some(MAGIC) {
-            return Err(format!("not a sandbox file (the first line is not `{MAGIC}`)"));
-        }
-        let me = match lines.next().map(str::trim) {
-            Some("me p0") => Player::P0,
-            Some("me p1") => Player::P1,
-            other => return Err(format!("expected `me p0` or `me p1`, got {other:?}")),
-        };
-        if lines.next().map(str::trim) != Some("config") {
-            return Err("expected `config`".into());
-        }
-        let mut config_text = String::new();
-        for line in lines.by_ref() {
-            if line.trim() == "end config" {
-                break;
-            }
-            config_text.push_str(line);
-            config_text.push('\n');
-        }
-        let mut config = GameConfig::from_config_str(&config_text)?;
-        if let Some(n) = slots {
-            config.encoding_slots = n;
-        }
-        let mut sandbox = Sandbox::new(config, me)?;
-        for (i, line) in lines.enumerate() {
+    /// The rules a saved sandbox was played under, without replaying it. The CLI starts its
+    /// options from these, so `--load` needs no `--config` and a rule flag beside it
+    /// overrides the file.
+    pub fn config_in_text(text: &str) -> Result<GameConfig, String> {
+        Ok(parse_header(text)?.1)
+    }
+
+    /// Read [`Sandbox::to_text`] back. `config` replaces the file's rules when given — how a
+    /// game entered under the wrong rule (the 2's, say) is replayed under the right one, and
+    /// how the model being asked sets `encoding_slots`.
+    pub fn from_text(text: &str, config: Option<GameConfig>) -> Result<Sandbox, String> {
+        let (me, file_config, first_op_line) = parse_header(text)?;
+        let mut sandbox = Sandbox::new(config.unwrap_or(file_config), me)?;
+        for (i, line) in text.lines().enumerate().skip(first_op_line) {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let op = parse_op(line).map_err(|e| format!("op {}: `{line}`: {e}", i + 1))?;
+            let n = i + 1;
+            let op = parse_op(line).map_err(|e| format!("line {n}: `{line}`: {e}"))?;
             sandbox
                 .apply(op)
-                .map_err(|e| format!("op {}: `{line}` no longer applies: {e}", i + 1))?;
+                .map_err(|e| format!("line {n}: `{line}` no longer applies: {e}"))?;
         }
         Ok(sandbox)
     }
+}
+
+/// The seat and rules at the top of a saved sandbox, and the index of the line its ops start
+/// on.
+fn parse_header(text: &str) -> Result<(Player, GameConfig, usize), String> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    if lines.first() != Some(&MAGIC) {
+        return Err(format!("not a sandbox file (the first line is not `{MAGIC}`)"));
+    }
+    let me = match lines.get(1) {
+        Some(&"me p0") => Player::P0,
+        Some(&"me p1") => Player::P1,
+        other => return Err(format!("expected `me p0` or `me p1`, got {other:?}")),
+    };
+    if lines.get(2) != Some(&"config") {
+        return Err("expected `config` on line 3".into());
+    }
+    let end = lines
+        .iter()
+        .position(|&l| l == "end config")
+        .ok_or("the config block has no `end config`")?;
+    let config = GameConfig::from_config_str(&lines[3..end].join("\n"))?;
+    Ok((me, config, end + 1))
 }
 
 fn seat(p: Player) -> &'static str {

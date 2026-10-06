@@ -389,7 +389,18 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
 /// [`parse_options`] for a command that peels its own `--checkpoint`, which then takes part
 /// in inferring `--encoding-slots` alongside every checkpoint an agent name carries.
 fn parse_options_with(args: &[String], checkpoints: &[&str]) -> Result<Options, String> {
+    parse_options_from(args, checkpoints, GameConfig::default())
+}
+
+/// [`parse_options_with`], starting from `base` rather than the default config when neither
+/// `--config` nor `--variant` is given. How `sandbox --load` takes its rules from the file.
+fn parse_options_from(
+    args: &[String],
+    checkpoints: &[&str],
+    base: GameConfig,
+) -> Result<Options, String> {
     let mut opts = Options::default();
+    opts.config = base;
     let mut from_file: Option<GameConfig> = None;
     let mut variant: Option<Variant> = None;
     let mut two_power: Option<TwoPower> = None;
@@ -524,6 +535,19 @@ fn parse_options_with(args: &[String], checkpoints: &[&str]) -> Result<Options, 
         Some(n) => opts.config.encoding_slots = n,
         None => {
             if let Some(n) = infer_encoding_slots(&opts, checkpoints)? {
+                // A checkpoint built for a bigger deck than these rules allow — the shared-deck
+                // agent under the default split deck, most often. Say which flag is missing
+                // rather than letting `validate` report a slot count nobody typed.
+                if n > opts.config.max_slots_per_side {
+                    return Err(format!(
+                        "the checkpoint was built at {n} encoding slots, but these rules ({}) \
+                         allow at most {} cards on one side of a lane, so it was trained on \
+                         other rules. Pass the matching --config, e.g. --config \
+                         configs/rules/base.toml for the shared-deck agent",
+                        opts.config.rules_label(),
+                        opts.config.max_slots_per_side
+                    ));
+                }
                 opts.config.encoding_slots = n;
             }
         }
