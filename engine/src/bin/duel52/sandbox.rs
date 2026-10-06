@@ -26,7 +26,7 @@ const HELP: &str = "\
  move ←↑↓→ · Tab sidebar · pick a rank: A 2-9 0(=10) J Q K, ? unknown · Enter place/reveal · ⌫ drop pick
  card: f flip · + - damage · x kill · d delete · z freeze · s spent · p pair · m move lane · o opp knows it
  turn: t whose turn · [ ] actions · { } turn no. · ( ) quiet · h ask model · a apply a move · e end turn
- u undo · w save · q quit";
+ u undo · w save · q twice to quit";
 
 pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
     let mut agent: Option<AgentSpec> = None;
@@ -88,7 +88,10 @@ pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
         hint: None,
         mode: Mode::Edit,
         groups: Vec::new(),
+        saved: String::new(),
     };
+    // A fresh deal has nothing worth saving; a loaded file is already saved.
+    editor.saved = editor.sandbox.to_text();
     let result = editor.run();
     print!("\x1b[?25h\n");
     io::stdout().flush().ok();
@@ -162,6 +165,9 @@ struct Editor {
     /// How many ops each keypress made, newest last, so `u` takes back a keypress and not
     /// half of one.
     groups: Vec<usize>,
+    /// The sandbox as last saved or loaded, so quitting can say whether anything would be
+    /// lost. Compared as text, so an edit that is undone again counts as no change.
+    saved: String,
 }
 
 impl Editor {
@@ -174,11 +180,33 @@ impl Editor {
     }
 
     fn run(&mut self) -> Result<(), String> {
+        // `q` sits beside keys used constantly, so it only arms the quit, and the second
+        // press has to come straight after. Ctrl-C and end of input still leave at once:
+        // neither is a slip of the finger.
+        let mut quit_armed = false;
         loop {
             self.draw();
             let key = read_key().map_err(|e| e.to_string())?;
             if matches!(key, Key::Quit) {
                 return Ok(());
+            }
+            if matches!(self.mode, Mode::Edit) && matches!(key, Key::Char('q')) {
+                if quit_armed {
+                    return Ok(());
+                }
+                quit_armed = true;
+                self.message = match self.sandbox.to_text() == self.saved {
+                    true => "press q again to quit".into(),
+                    false => format!(
+                        "{RED}unsaved edits{RESET} — press q again to quit without saving, or w to save to {}",
+                        self.save
+                    ),
+                };
+                continue;
+            }
+            if quit_armed {
+                quit_armed = false;
+                self.message.clear();
             }
             let result = match self.mode {
                 Mode::Edit => self.edit_key(key),
@@ -373,7 +401,6 @@ impl Editor {
         };
         let need_card = || card.ok_or_else(|| "put the cursor on a card first".to_string());
         match c {
-            'q' => return Ok(true),
             'f' => self.op(Op::Flip { card: need_card()? })?,
             '+' | '=' => match target {
                 Target::OpponentHand => self.op(Op::OpponentHand { delta: 1 })?,
@@ -434,8 +461,9 @@ impl Editor {
                 self.hint = None;
             }
             'w' => {
-                std::fs::write(&self.save, self.sandbox.to_text())
-                    .map_err(|e| format!("cannot write `{}`: {e}", self.save))?;
+                let text = self.sandbox.to_text();
+                std::fs::write(&self.save, &text).map_err(|e| format!("cannot write `{}`: {e}", self.save))?;
+                self.saved = text;
                 self.message = format!("saved to {} — reopen with --load {}", self.save, self.save);
             }
             'h' => self.ask_model()?,
