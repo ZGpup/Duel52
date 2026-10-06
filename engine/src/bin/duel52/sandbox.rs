@@ -75,9 +75,25 @@ pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
         None => Sandbox::new(opts.config, opts.human)?,
     };
     let advisor = Advisor::new(&agent, opts.hint.unwrap_or(5), &sandbox.state().config, opts.seed)?;
-    let message = match &load {
-        Some(path) => format!("loaded {path}"),
-        None => "Enter your hand: pick a rank, move to `your hand` (far right), press Enter.".to_string(),
+    // A flag beside `--load` replaces the file's rules, which is how a game is replayed under
+    // the right 2 — and also how a habitual `--config` would quietly undo that. So name every
+    // rule that differs from the file. `encoding_slots` belongs to the model, not the game.
+    let changed: Vec<String> = {
+        let file: Vec<String> = base.to_config_string().lines().map(str::to_string).collect();
+        opts.config
+            .to_config_string()
+            .lines()
+            .filter(|l| !l.starts_with("encoding_slots") && !file.iter().any(|f| f == l))
+            .map(str::to_string)
+            .collect()
+    };
+    let message = match (&load, changed.is_empty()) {
+        (Some(path), true) => format!("loaded {path}"),
+        (Some(path), false) => format!(
+            "loaded {path} — {RED}replayed under different rules from the file's:{RESET} {}",
+            changed.join(", ")
+        ),
+        (None, _) => "Enter your hand: pick a rank, move to `your hand` (far right), press Enter.".to_string(),
     };
     let save = save.or(load).unwrap_or_else(|| "sandbox.txt".to_string());
 
@@ -142,6 +158,8 @@ enum Target {
     OpponentHand,
     DiscardCard { owner: Player, index: usize },
     DiscardAdd { owner: Player },
+    /// The opponent's discards you never saw, as one item.
+    DiscardUnseen,
     PileCard(usize),
     PileAdd,
 }
@@ -283,6 +301,9 @@ impl Editor {
         zones.push(Target::OpponentHand);
         for owner in [me, them] {
             zones.extend((0..state.discards[owner.idx()].len()).map(|index| Target::DiscardCard { owner, index }));
+            if owner == them && self.sandbox.unseen_discards() > 0 {
+                zones.push(Target::DiscardUnseen);
+            }
             zones.push(Target::DiscardAdd { owner });
         }
         let known = self.pile_known();
@@ -353,7 +374,14 @@ impl Editor {
             Target::DiscardCard { owner, index } => {
                 format!("{} discard · {}", whose(owner), state.discards[owner.idx()][index].label())
             }
-            Target::DiscardAdd { owner } => format!("{} discard · add a card", whose(owner)),
+            Target::DiscardAdd { owner } if owner == me => "your discard · add a card".into(),
+            Target::DiscardAdd { .. } => {
+                "opponent discard · add a card (? for one you did not see go)".into()
+            }
+            Target::DiscardUnseen => format!(
+                "opponent discard · {} you did not see (d takes one back)",
+                self.sandbox.unseen_discards()
+            ),
             Target::PileCard(i) => format!("pile · you bottomed a {}", self.pile_known()[i].label()),
             Target::PileAdd => "pile · a card you put on the bottom with a 2".into(),
         }
@@ -431,6 +459,7 @@ impl Editor {
                     self.op(Op::Hand { rank, add: false })?
                 }
                 Target::OpponentHand => self.op(Op::OpponentHand { delta: -1 })?,
+                Target::DiscardUnseen => self.op(Op::UnseenDiscard { delta: -1 })?,
                 Target::DiscardCard { owner, index } => {
                     let rank = self.state().discards[owner.idx()][index];
                     self.op(Op::Discard { owner, rank, add: false })?
@@ -494,7 +523,11 @@ impl Editor {
             return Ok(());
         };
         let me = self.me();
-        let rank = || pick.ok_or_else(|| "`?` only goes on an opponent's face-down card or their hand".to_string());
+        let rank = || {
+            pick.ok_or_else(|| {
+                "`?` only goes on an opponent's face-down card, their hand, or their discard".to_string()
+            })
+        };
         match target {
             Target::Card(id) => self.op(Op::SetRank { card: id, rank: rank()? })?,
             Target::NewCard { lane, owner } => {
@@ -520,6 +553,12 @@ impl Editor {
             }
             Target::HandCard(_) | Target::HandAdd => self.op(Op::Hand { rank: rank()?, add: true })?,
             Target::OpponentHand => self.op(Op::OpponentHand { delta: 1 })?,
+            Target::DiscardUnseen => self.op(Op::UnseenDiscard { delta: 1 })?,
+            Target::DiscardCard { owner, .. } | Target::DiscardAdd { owner }
+                if pick.is_none() && owner != me =>
+            {
+                self.op(Op::UnseenDiscard { delta: 1 })?
+            }
             Target::DiscardCard { owner, .. } | Target::DiscardAdd { owner } => {
                 self.op(Op::Discard { owner, rank: rank()?, add: true })?
             }
@@ -785,6 +824,10 @@ impl Editor {
                 .iter()
                 .enumerate()
                 .map(|(index, r)| item(Target::DiscardCard { owner, index }, r.label().to_string()))
+                .chain(match (owner != me, self.sandbox.unseen_discards()) {
+                    (true, n) if n > 0 => Some(item(Target::DiscardUnseen, format!("?×{n}"))),
+                    _ => None,
+                })
                 .chain([item(Target::DiscardAdd { owner }, "+".into())])
                 .collect();
             out.push(format!(" {name} {}", cards.join(" ")));

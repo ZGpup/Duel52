@@ -174,6 +174,19 @@ fn sandbox_saves_undoes_and_refuses_impossible_positions() {
     assert!(s.undo());
     assert_eq!(s.state(), &before);
 
+    // Cards they discarded unseen leave the pile and join what you cannot place, and a
+    // search can still sample worlds around them: `determinize` asserts its deck arithmetic
+    // balances in a debug build.
+    let pile = s.state().piles[0].len();
+    s.apply(Op::UnseenDiscard { delta: 2 }).unwrap();
+    assert_eq!(s.state().piles[0].len(), pile - 2);
+    assert_eq!(s.unseen_discards(), 2);
+    assert!(s.problems().is_empty(), "{:?}", s.problems());
+    let _ = s.state().determinize(Player::P0, &mut Rng::new(3));
+    let back = Sandbox::from_text(&s.to_text(), None).unwrap();
+    assert_eq!(back.state(), s.state());
+    assert!(s.apply(Op::UnseenDiscard { delta: -3 }).is_err(), "the deal's removal is not a discard");
+
     let too_many = Op::Hand { rank: Rank::FIVE, add: true };
     s.apply(too_many.clone()).unwrap();
     s.apply(too_many.clone()).unwrap();

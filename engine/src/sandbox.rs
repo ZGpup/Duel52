@@ -109,6 +109,15 @@ pub enum Op {
     /// The opponent's hand size, up or down.
     OpponentHand { delta: i32 },
     Discard { owner: Player, rank: Rank, add: bool },
+    /// The opponent discarded cards you never saw — a 2 under `two_power = "discard"`, in a
+    /// client that does not show what went. Up or down.
+    ///
+    /// Held as extra entries in the opponent's pool of `removed`, which is exactly what such
+    /// a card is to you: out of play, rank unknown, redrawn by every determinization. The
+    /// one cost is the encoder's `removed_size` feature reading above the deal's 10, a value
+    /// no training game produced. Writing a placeholder rank into the public discard instead
+    /// would hand the model a card that does not exist.
+    UnseenDiscard { delta: i32 },
     /// A card you put on the bottom of the pile with a 2, so you know it is there.
     PileBottom { rank: Rank, add: bool },
     /// Hand the turn to the other player, without the engine's end-of-turn bookkeeping.
@@ -563,6 +572,16 @@ impl Sandbox {
                 }
                 state.piles[index] = Pile::from_entries(entries);
             }
+            Op::UnseenDiscard { delta } => {
+                let pool = opponent_pool(state, me);
+                let removed = &mut state.removed[pool];
+                let next = removed.len() as i32 + delta;
+                if next < config.removal_count as i32 {
+                    return Err("there is no unseen discard to take back".into());
+                }
+                // A placeholder; `rebalance` deals the real-looking rank.
+                removed.resize(next as usize, Rank::ACE);
+            }
             Op::ToMove => {
                 if !state.pending.is_empty() {
                     return Err("finish the move in progress first".into());
@@ -626,10 +645,13 @@ impl Sandbox {
                 true => vec![Player::from_index(pool)],
                 false => vec![Player::P0, Player::P1],
             };
-            let (copies, removed) = match split {
-                true => (config.copies_per_rank_per_player(), config.removal_count),
-                false => (config.copies_per_rank, config.removal_count),
+            let copies = match split {
+                true => config.copies_per_rank_per_player(),
+                false => config.copies_per_rank,
             };
+            // The deal's removal, plus any unseen discards (`Op::UnseenDiscard`) — and never
+            // fewer, which is what lets `from_state` take a fresh state as well as a real one.
+            let removed = state.removed[pool].len().max(config.removal_count);
             let mut bag: std::collections::VecDeque<Rank> = known_counts(state, me, pool)
                 .iter()
                 .enumerate()
@@ -707,7 +729,7 @@ impl Sandbox {
                 }
             }
             let free: usize = known.iter().map(|&n| copies.saturating_sub(n)).sum();
-            let mut hidden = config.removal_count;
+            let mut hidden = state.removed[pool].len().max(config.removal_count);
             for lane in &state.lanes {
                 for p in Player::BOTH {
                     if split && p.idx() != pool {
@@ -740,6 +762,23 @@ impl Sandbox {
             }
         }
         problems
+    }
+}
+
+/// The deck pool the opponent's cards come from: theirs under the split deck, the one shared
+/// pool otherwise.
+fn opponent_pool(state: &GameState, me: Player) -> usize {
+    match state.config.variant.is_split() {
+        true => me.other().idx(),
+        false => 0,
+    }
+}
+
+impl Sandbox {
+    /// Cards the opponent discarded without you seeing them ([`Op::UnseenDiscard`]).
+    pub fn unseen_discards(&self) -> usize {
+        let pool = opponent_pool(&self.state, self.me);
+        self.state.removed[pool].len().saturating_sub(self.state.config.removal_count)
     }
 }
 
@@ -933,6 +972,7 @@ fn op_text(op: &Op) -> String {
             format!("discard {} {} {}", seat(*owner), sign(*add), rank.label())
         }
         Op::PileBottom { rank, add } => format!("pile {} {}", sign(*add), rank.label()),
+        Op::UnseenDiscard { delta } => format!("unseendiscard {delta:+}"),
         Op::ToMove => "tomove".to_string(),
         Op::Turn { delta } => format!("turn {delta:+}"),
         Op::Actions { delta } => format!("actions {delta:+}"),
@@ -1022,6 +1062,7 @@ fn parse_op(line: &str) -> Result<Op, String> {
             rank: rank(word(3)?)?,
         },
         "pile" => Op::PileBottom { add: add(word(1)?)?, rank: rank(word(2)?)? },
+        "unseendiscard" => Op::UnseenDiscard { delta: num(1)? as i32 },
         "tomove" => Op::ToMove,
         "turn" => Op::Turn { delta: num(1)? as i32 },
         "actions" => Op::Actions { delta: num(1)? as i32 },
