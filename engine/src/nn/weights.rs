@@ -426,6 +426,39 @@ impl Weights {
         }
     }
 
+    /// The `encoding_slots` a checkpoint was built at, under `config`'s ruleset.
+    ///
+    /// The header does not store the slot count, but it stores `obs_layout_hash`, which is a
+    /// function of it — so this asks the encoder, the only authority on that hash, which slot
+    /// count reproduces it. `None` when none does: the checkpoint was built against another
+    /// encoder, and [`Weights::load`] will say which field moved.
+    ///
+    /// This is what lets the CLI drop `--encoding-slots` whenever a checkpoint is named. The
+    /// flag fixes `obs_dim` and the checkpoint already knows its own `obs_dim`, so making the
+    /// user restate it only ever bought a chance to get it wrong.
+    pub fn encoding_slots_of(path: &Path, config: &GameConfig) -> Result<Option<usize>, String> {
+        /// Far above any deck's legality bound (the shared deck's is 34).
+        const SEARCH_UP_TO: usize = 128;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|mut f| f.read_to_end(&mut bytes))
+            .map_err(|e| format!("cannot read checkpoint `{}`: {e}", path.display()))?;
+        let header = Weights::header_of(&bytes).map_err(|e| format!("`{}`: {e}", path.display()))?;
+        let Some(hash) = header
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .find(|(k, _)| *k == "obs_layout_hash")
+            .and_then(|(_, v)| u64::from_str_radix(v, 16).ok())
+        else {
+            return Ok(None);
+        };
+        let mut probe = config.clone();
+        Ok((1..=SEARCH_UP_TO).find(|&slots| {
+            probe.encoding_slots = slots;
+            obs_layout_hash(&probe) == hash
+        }))
+    }
+
     pub fn to_bytes(&self, config: &GameConfig) -> Vec<u8> {
         let header = Weights::header_string(&self.arch, config);
         let mut out = Vec::with_capacity(16 + header.len() + 4 * self.arch.param_count());

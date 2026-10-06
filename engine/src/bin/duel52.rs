@@ -106,8 +106,9 @@ OPTIONS
                                   Training sets 0.0; see FINDINGS.md F3.6. Scoring and Elo
                                   are unaffected: a draw is still half a point there.
   --encoding-slots <n>            slots per side per lane the NN encoder reserves
-                                  (default 16, FINDINGS.md F2.7). Must match the
-                                  checkpoint: it is what fixes obs_dim.
+                                  (default 16, FINDINGS.md F2.7). Read from the
+                                  checkpoint when one is named, so it is only an
+                                  override; it must match: it is what fixes obs_dim.
 
   play only:
   --as <p0|p1>                    which side you take (default: p0, who moves first)
@@ -374,6 +375,12 @@ fn next_number<T: std::str::FromStr>(
 /// is an error, since it is never clear which should win), then `--two-power` and
 /// `--stalemate` override individual fields.
 fn parse_options(args: &[String]) -> Result<Options, String> {
+    parse_options_with(args, &[])
+}
+
+/// [`parse_options`] for a command that peels its own `--checkpoint`, which then takes part
+/// in inferring `--encoding-slots` alongside every checkpoint an agent name carries.
+fn parse_options_with(args: &[String], checkpoints: &[&str]) -> Result<Options, String> {
     let mut opts = Options::default();
     let mut from_file: Option<GameConfig> = None;
     let mut variant: Option<Variant> = None;
@@ -502,8 +509,16 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
     if let Some(v) = stalemate_value {
         opts.config.stalemate_value = v;
     }
-    if let Some(n) = encoding_slots {
-        opts.config.encoding_slots = n;
+    // `--encoding-slots` is an override, not a requirement: every checkpoint already knows
+    // its own `obs_dim`, so absent the flag the slot count is read from whichever ones the
+    // command will load. Without a checkpoint it keeps the config's value.
+    match encoding_slots {
+        Some(n) => opts.config.encoding_slots = n,
+        None => {
+            if let Some(n) = infer_encoding_slots(&opts, checkpoints)? {
+                opts.config.encoding_slots = n;
+            }
+        }
     }
     // Naming an advisor is a request for hints, so `--hint-agent` alone works and nobody has
     // to discover that it silently did nothing without `--hint` next to it.
@@ -514,6 +529,48 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         .validate()
         .map_err(|e| format!("bad config: {e}"))?;
     Ok(opts)
+}
+
+/// The `encoding_slots` every checkpoint the command will load agrees on, or `None` when it
+/// loads none. Two checkpoints built at different slot counts cannot share one encoder, so
+/// that is an error here rather than a layout mismatch from whichever loads second.
+fn infer_encoding_slots(opts: &Options, extra: &[&str]) -> Result<Option<usize>, String> {
+    let mut paths: Vec<&str> = extra.to_vec();
+    let specs = opts
+        .roster
+        .iter()
+        .flatten()
+        .chain(&opts.opponent)
+        .chain(&opts.hint_agent)
+        .chain(&opts.agent_a)
+        .chain(&opts.agent_b);
+    for spec in specs {
+        match spec {
+            AgentSpec::NetPolicy { checkpoint } | AgentSpec::NetMcts { checkpoint, .. } => {
+                paths.push(checkpoint)
+            }
+            _ => {}
+        }
+    }
+    let mut found: Option<(usize, &str)> = None;
+    for path in paths {
+        let path_ref = std::path::Path::new(path);
+        let Some(slots) = duel52_engine::nn::Weights::encoding_slots_of(path_ref, &opts.config)?
+        else {
+            // Leave the config's value and let `Weights::load` name the field that moved.
+            continue;
+        };
+        match found {
+            Some((seen, other)) if seen != slots => {
+                return Err(format!(
+                    "`{other}` was built at --encoding-slots {seen} and `{path}` at {slots}; \
+                     one game has one encoder, so they cannot be loaded together"
+                ))
+            }
+            _ => found = Some((slots, path)),
+        }
+    }
+    Ok(found.map(|(slots, _)| slots))
 }
 
 // ====================================================================== commands ==
@@ -544,7 +601,7 @@ fn cmd_card_value(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     let checkpoint = checkpoint.ok_or("card-value needs --checkpoint <path.d52nn>")?;
-    let opts = parse_options(&rest)?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let positions = opts.games_or(200);
 
     // Cross-ruleset is refused here for the same reason it is on `probe`: this produces a
@@ -1603,8 +1660,8 @@ fn cmd_nn_dump(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let opts = parse_options(&rest)?;
     let checkpoint = checkpoint.ok_or("nn-dump needs --checkpoint <path>")?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let out_path = out_path.ok_or("nn-dump needs --out <path>")?;
     let games = opts.games_or(20);
     if max_rows == 0 {
@@ -3280,8 +3337,8 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let opts = parse_options(&rest)?;
     let checkpoint = checkpoint.ok_or("selfplay needs --checkpoint <path>")?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let out_path = out_path.ok_or("selfplay needs --out <path>")?;
     let games = opts.games_or(1000);
     if sp.sims == 0 {

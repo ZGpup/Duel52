@@ -497,6 +497,13 @@ A `netpolicy` checkpoint played against `random` can exceed it — see `FINDINGS
 Add `--encoding-slots 21` to both the `init` and the `duel52` command if you hit it; the two
 must match, because `encoding_slots` is what fixes `obs_dim`.
 
+**The `duel52` CLI reads the slot count from the checkpoint** whenever a command names one —
+an agent's `netmcts:`/`netpolicy:` path or a `--checkpoint` — by finding the slot count whose
+`obs_layout_hash` matches the header (`Weights::encoding_slots_of`). `--encoding-slots` is then
+only an override, and two checkpoints at different counts are refused up front. The Python
+side (`duel52.train`, `duel52.analysis`, `duel52.nn`) does not infer and still needs the flag
+or its config key.
+
 Configs live in `configs/`: `split.toml` (the default), `base.toml`, `mirrored.toml`, and
 `split-raw-two.toml` (the control for the §10a house rule). `train-fast.toml`, `train-2h.toml`,
 `train-3h.toml`, `train-3h-new.toml`, `train-7h.toml`, `train-12h.toml` and `train-big.toml`

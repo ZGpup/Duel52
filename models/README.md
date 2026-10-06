@@ -206,9 +206,10 @@ under its own.
 deck instead of the red/black split (`game_rules.md` §9). It is `train-24h-32c.toml`'s recipe
 on that ruleset, run on the slurm cluster as job 20 of `run-plans/2026-09-29.md`.
 
-⚠️ **Every command needs `--encoding-slots 34`**, the shared deck's legality bound, and it
+⚠️ **It is built at `encoding_slots = 34`**, the shared deck's legality bound, and it
 gets a different encoder from every other file here: `obs_dim` 6864, `action_dim` 5509. That is
-also why it is 3.3 MB rather than 2.3 MB. `duel52.nn inspect` without the flag reports it
+also why it is 3.3 MB rather than 2.3 MB. The `duel52` CLI reads the 34 from the checkpoint, but
+the Python commands still need `--encoding-slots 34`. `duel52.nn inspect` without the flag reports it
 incompatible, which is the slot count talking and not a broken file. It carries a rules stamp
 (`base-2026-09/8e5b455c61d08e5d`), so it is refused under split-deck rules.
 
