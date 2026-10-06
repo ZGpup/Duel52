@@ -94,12 +94,12 @@ Read `game_rules.md` before touching engine code. These six trip people up:
 # Build. The Cargo workspace root is the repo root; `cargo` alone works on the engine only,
 # so the everyday loop does not pay for compiling PyO3.
 cargo build --release                    # engine + the `duel52` CLI
-cargo test                               # 440 tests: rules, determinism, information hiding,
+cargo test                               # 446 tests: rules, determinism, information hiding,
                                          # the Phase 3 encoding path, the lane symmetry, the
                                          # training corpus, the modded power variants, the
                                          # cross-ruleset invariant suite, the encoder reserve
-                                         # and its checkpoint bridge, and the analysis
-                                         # corpus's per-card log
+                                         # and its checkpoint bridge, the analysis corpus's
+                                         # per-card log, and the sandbox
 .venv/bin/python -m pytest py/tests -q   # 139 tests, including the analysis reader, the
                                          # deal-clustered intervals every table carries, and
                                          # the proof that `nn widen` preserves the function
@@ -112,6 +112,17 @@ cargo test                               # 440 tests: rules, determinism, inform
 ./target/release/duel52 play --variant base --as p1        # rules-as-written, second player
 ./target/release/duel52 play --opponent human              # hotseat
 ./target/release/duel52 powers                             # card-power reference
+
+# A game played somewhere else — a person or a bot online. Enter what you can see; the model
+# advises from your seat. README.md "Asking the model about a game played somewhere else" is
+# the walkthrough. `engine/src/sandbox.rs` is the position model; the editor is
+# `engine/src/bin/duel52/sandbox.rs`. ⚠️ Hidden cards hold PLACEHOLDER ranks, refilled after
+# every edit from what is unaccounted for. That is safe only because every search agent
+# determinizes before reading a rank, and because a move that would reveal a placeholder
+# asks for the real rank first (`Sandbox::questions`). Anything new that reads a hidden rank
+# off the sandbox's state, rather than going through `determinize`, reads made-up cards.
+./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
+    --agent netmcts:models/duel52-base-32c-24h-gen025.d52nn@8192
 ./target/release/duel52 demo --seed 47                     # watch a random game, action by action
 
 # Ask the agent you are playing what it would do, before you decide. `--hint N` lists the N
@@ -681,6 +692,7 @@ where lanes and cards are numbered from 1.
 | `engine/src/display.rs` | Rendering a board and an action for one observer. The only place lanes and cards are numbered from 1, and the only definition of the order a lane's cards are drawn in (`column_slots`). `Focus` is the red highlight the CLI puts on a card while its number is being typed — decoration only, and it can never add a character to the board |
 | `engine/src/menu.rs` | Reshapes the flat legal-action list into the CLI's question tree — verb, then card, then lane only when the card is in more than one — with every verb and lane number fixed to the thing it picks. `Menu::focus` turns a number back into the cards it names, which is what the board highlights |
 | `engine/src/record.rs` | The JSONL game record: `(config, seed, chosen indices)` replays a game exactly. `walk` **verifies** rather than decodes — a record that no longer reproduces its own outcome is refused, which is what stops a rules change turning the corpus into games nobody played. Hand-rolled JSON, because the engine has no dependencies |
+| `engine/src/sandbox.rs` | A position entered by hand from one seat, for `duel52 sandbox`. The edit log *is* the position (undo and the save file both replay it), the pile is derived, and engine steps ask about anything they would reveal. `engine/tests/sandbox.rs` checks it against real games |
 | `engine/src/determinize.rs` | Sampling a world from an information set. Every search agent goes through it |
 | `engine/src/encode.rs` | Observation and action tensors, and the layout hashes that pin them |
 | `engine/src/nn/` | Weights, the `.d52nn` checkpoint format, and the reference forward pass. `mlp.rs` is the flat network and dispatches to `lane.rs`, the lane-equivariant one, on `arch.kind` |

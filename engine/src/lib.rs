@@ -93,6 +93,7 @@ pub mod probe;
 pub mod rank;
 pub mod record;
 pub mod rng;
+pub mod sandbox;
 pub mod selfplay;
 pub mod state;
 pub mod stats;

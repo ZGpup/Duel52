@@ -11,6 +11,11 @@
 //!
 //! Run `duel52 help` for usage.
 
+// In its own directory so Cargo does not take it for a second binary, as it would any `.rs`
+// file directly under `src/bin/`.
+#[path = "duel52/sandbox.rs"]
+mod sandbox;
+
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 
@@ -30,6 +35,7 @@ fn main() {
 
     let result = match command {
         "play" => cmd_play(&args[1..]),
+        "sandbox" => sandbox::cmd_sandbox(&args[1..]),
         "replay" => cmd_replay(&args[1..]),
         "stats" => cmd_stats(&args[1..]),
         "demo" => cmd_demo(&args[1..]),
@@ -69,6 +75,8 @@ fn usage() -> String {
 
 USAGE
   duel52 play    [options]        play against the engine in the terminal
+  duel52 sandbox --agent <net>    enter a game played elsewhere and ask the model about
+                                  it (--as, --load <file>, --save <file>)
   duel52 screen  [options]        screen every ruleset in configs/rules/, no training
   duel52 replay  [options]        walk a recorded game and see what the net thought
   duel52 demo    [options]        watch one random-vs-random game, action by action

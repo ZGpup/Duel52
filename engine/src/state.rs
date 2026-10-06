@@ -58,6 +58,14 @@ impl Pile {
         }
     }
 
+    /// A pile from `(rank, known_to)` pairs, top first — the inverse of [`Pile::entries`].
+    /// Only [`crate::sandbox`] needs it: it rebuilds a hand-entered pile while keeping each
+    /// position's knowledge mask where it was.
+    pub(crate) fn from_entries(entries: Vec<(Rank, u8)>) -> Pile {
+        let (cards, known_to) = entries.into_iter().unzip();
+        Pile { cards, known_to }
+    }
+
     #[inline]
     pub fn len(&self) -> usize {
         self.cards.len()

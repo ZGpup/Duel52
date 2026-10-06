@@ -24,12 +24,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 git clone https://github.com/ZGpup/Duel52.git && cd Duel52
 cargo build --release
 
-# Play the trained agent. `--encoding-slots 21` is not optional: it is what fixes the
-# size of the observation, and the checkpoint refuses to load against any other value.
-# `--config` picks the ruleset. Leaving it off also plays canonical, so it is written out
-# to make it obvious which file to swap for a mod from configs/rules/, such as
-# two-blast-four-bomb.toml.
-./target/release/duel52 play --encoding-slots 21 --config configs/rules/canonical.toml \
+# Play the trained agent. `--config` picks the ruleset. Leaving it off also plays canonical,
+# so it is written out to make it obvious which file to swap for a mod from configs/rules/,
+# such as two-blast-four-bomb.toml. The encoder size is read from the checkpoint.
+./target/release/duel52 play --config configs/rules/canonical.toml \
     --opponent netmcts:models/duel52-32c-24h-best.d52nn@8192
 ```
 
@@ -49,7 +47,7 @@ before each of your decisions, best first — the share of its search each one g
 thinks your chances are after it.
 
 ```bash
-./target/release/duel52 play --encoding-slots 21 --hint \
+./target/release/duel52 play --hint \
     --opponent netmcts:models/duel52-split-lane-gen032.d52nn@4096
 ```
 
@@ -201,6 +199,48 @@ A node is one decision offered to one player. A turn is one player's turn of thr
 (two on the opening turn, four after an Ace). A round is both players' turns and nothing counts
 it. Sub-decisions are separate nodes that cost no action, so the node column climbs about 3.4
 per turn.
+
+## Asking the model about a game played somewhere else
+
+`duel52 sandbox` is for a game the engine is not running, such as one against a person or
+another bot online. You enter what you can see, and the model tells you what it would play from
+your seat.
+
+```bash
+# The online game uses the rules as written: one shared deck, and the 2 bottoms a card.
+./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
+    --agent netmcts:models/duel52-base-32c-24h-gen025.d52nn@8192
+```
+
+The board on the left is the one `play` draws. On the right are the 13 ranks with how many of
+each are still unaccounted for, and under them your hand, both discards and the pile.
+
+1. **Enter your hand.** Press a rank key (`A`, `2`–`9`, `0` for 10, `J`, `Q`, `K`), move to
+   `your hand` in the far-right column, and press Enter for each card.
+2. **On your turn**, press `h` to ask the model. Press `a` to apply the move you chose, then
+   make the same move in the real game. Applying it through the engine keeps the bookkeeping
+   exact: actions left, freezes, pairs, the quiet counter.
+3. **On their turn**, edit the board to match what they did:
+   - `?` then Enter on `new card` places their face-down card and takes one from their hand.
+   - `+` and `-` change damage.
+   - `x` kills a card into its discard. Pick the rank the discard shows first.
+   - `f` flips a card. A card you could not see needs its rank first: pick it and press Enter
+     on the card.
+
+   Then press `e` to end their turn.
+
+Some moves show you a hidden card: ending their turn draws you one, flipping a 2 draws, a kill
+puts a face-down card's rank in the discard. Those moves ask you what the card is before they
+apply, so nothing in the sandbox ever comes from a made-up card.
+
+`u` undoes, and `w` saves the position as a short text file of edits. `--load <file>` reopens
+it. The pile size is never entered. It is whatever the deck holds that is nowhere else, so if
+it disagrees with the real game's pile, something was entered wrong.
+
+The model only ever sees what you can see. The cards you cannot see are filled from the ranks
+still unaccounted for, and the search redraws them on every simulation. Two different real
+games that look the same from your seat give the identical sandbox, and
+`engine/tests/sandbox.rs` checks that, along with every applied move against real games.
 
 ## Where the project is going
 
