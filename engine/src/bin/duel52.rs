@@ -602,14 +602,9 @@ fn infer_encoding_slots(opts: &Options, extra: &[&str]) -> Result<Option<usize>,
         .chain(&opts.hint_agent)
         .chain(&opts.agent_a)
         .chain(&opts.agent_b);
-    for spec in specs {
-        match spec {
-            AgentSpec::NetPolicy { checkpoint } | AgentSpec::NetMcts { checkpoint, .. } => {
-                paths.push(checkpoint)
-            }
-            _ => {}
-        }
-    }
+    // `AgentSpec::checkpoint`, not a match on variants here, so `netsample` and any later
+    // checkpoint-playing agent are covered without this function having to hear about them.
+    paths.extend(specs.filter_map(AgentSpec::checkpoint));
     let mut found: Option<(usize, &str)> = None;
     for path in paths {
         let path_ref = std::path::Path::new(path);
