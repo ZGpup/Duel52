@@ -94,7 +94,7 @@ Read `game_rules.md` before touching engine code. These six trip people up:
 # Build. The Cargo workspace root is the repo root; `cargo` alone works on the engine only,
 # so the everyday loop does not pay for compiling PyO3.
 cargo build --release                    # engine + the `duel52` CLI
-cargo test                               # ~460 tests: rules, determinism, information hiding,
+cargo test                               # 456 tests: rules, determinism, information hiding,
                                          # the Phase 3 encoding path, the lane symmetry, the
                                          # training corpus, the modded power variants, the
                                          # cross-ruleset invariant suite, the encoder reserve
@@ -102,7 +102,7 @@ cargo test                               # ~460 tests: rules, determinism, infor
                                          # per-card log, the sandbox, and the R-NaD guards
                                          # (the golden AlphaZero shard, netsample, the linear
                                          # value head)
-.venv/bin/python -m pytest py/tests -q   # ~170 tests, including the analysis reader, the
+.venv/bin/python -m pytest py/tests -q   # 176 tests, including the analysis reader, the
                                          # deal-clustered intervals every table carries, the
                                          # proof that `nn widen` preserves the function, and
                                          # R-NaD's parity with its reference and Kuhn poker

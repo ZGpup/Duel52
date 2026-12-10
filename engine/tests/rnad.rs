@@ -34,7 +34,7 @@ fn header_fields(bytes: &[u8]) -> Vec<(String, String)> {
 /// and that was already true before R-NaD; nothing else may change.
 ///
 /// A checkpoint stamped with a non-canonical ruleset (`traps-32c-24h-gen063` is the first) is
-/// rewritten under **that** ruleset, resolved from `configs/rules/<rules_name>.toml`, because
+/// rewritten under **that** ruleset, the file in `configs/rules/` whose `rules_name` it is, because
 /// `to_bytes` stamps whatever config it is handed. Rewriting it under the canonical config
 /// would correctly change its stamp and prove nothing about R-NaD.
 #[test]
@@ -58,12 +58,16 @@ fn rnad_every_shipped_checkpoint_loads_and_rewrites_unchanged() {
             .map(|(_, v)| v);
         let mut config = match stamped.as_deref() {
             None | Some("canonical-2026-09") => GameConfig::default(),
-            Some(name) => {
-                let file = root.join("configs/rules").join(format!("{name}.toml"));
-                GameConfig::from_config_file(&file).unwrap_or_else(|e| {
-                    panic!("{} is stamped `{name}` but {} does not load: {e}", path.display(), file.display())
-                })
-            }
+            // By stamp, not by file name: `base.toml` is stamped `base-2026-09`.
+            Some(name) => std::fs::read_dir(root.join("configs/rules"))
+                .expect("configs/rules/ is tracked")
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+                .filter_map(|p| GameConfig::from_config_file(&p).ok())
+                .find(|c| c.rules_name.as_str() == name)
+                .unwrap_or_else(|| {
+                    panic!("{} is stamped `{name}` but no file in configs/rules/ carries that name", path.display())
+                }),
         };
         config.encoding_slots = 21;
         let weights = Weights::load(path, &config)
