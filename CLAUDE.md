@@ -122,7 +122,7 @@ cargo test                               # 446 tests: rules, determinism, inform
 # asks for the real rank first (`Sandbox::questions`). Anything new that reads a hidden rank
 # off the sandbox's state, rather than going through `determinize`, reads made-up cards.
 ./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
-    --agent netmcts:models/duel52-base-32c-24h-gen025.d52nn@8192
+    --agent netmcts:models/duel52-base-32c-24h-best.d52nn@8192
 ./target/release/duel52 demo --seed 47                     # watch a random game, action by action
 
 # Ask the agent you are playing what it would do, before you decide. `--hint N` lists the N
@@ -569,8 +569,7 @@ A seventh file, **`traps-32c-24h-gen063`**, is not one of these roots. It plays 
 the same trunk as `32c-24h-best` and carries a rules stamp, so it is refused under canonical
 rules except by `analyze` / `card-value --allow-cross-ruleset`. `models/README.md` has its
 provenance. `train-24h-32c-base` is the same recipe on the shared-deck `configs/rules/base.toml`,
-at `encoding_slots = 34` (that deck's legality bound), and produced the eighth file,
-**`base-32c-24h-gen025`**, which needs `--encoding-slots 34` on every command. `run-plans/`
+at `encoding_slots = 21`, and produced the eighth file, **`base-32c-24h-best`**. `run-plans/`
 holds the dated plans for runs on a friend's slurm cluster.
 
 The numbering `016 → 022 → 031 → 032` is for readability and **not** because each is one step

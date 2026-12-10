@@ -209,7 +209,7 @@ your seat.
 ```bash
 # The online game uses the rules as written: one shared deck, and the 2 bottoms a card.
 ./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
-    --agent netmcts:models/duel52-base-32c-24h-gen025.d52nn@8192
+    --agent netmcts:models/duel52-base-32c-24h-best.d52nn@8192
 ```
 
 The board on the left is the one `play` draws. On the right are the 13 ranks with how many of

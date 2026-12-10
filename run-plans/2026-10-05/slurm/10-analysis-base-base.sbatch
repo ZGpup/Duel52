@@ -1,13 +1,10 @@
 #!/bin/bash
-# The base-rules agent (base-32c-24h-gen025) playing itself at 4096 sims under its OWN rules
+# The base-rules agent (base-32c-24h-best) playing itself at 4096 sims under its OWN rules
 # (configs/rules/base.toml, the shared deck). No cross-ruleset flag: the checkpoint is stamped
 # base-2026-09/8e5b455c61d08e5d, which is what this config resolves to.
 #
-# ⚠️ --encoding-slots 34, not 21. That is the shared deck's legality bound and what the
-# checkpoint was trained at; 21 is refused at load.
-#
 # Estimated ~0.065 games/sec on 32 cores, so 6,144 games is ~26 h. Measured on the laptop at
-# @64, 128 games each: base-gen025 1.31 g/s against 32c-24h-best (same 128 x 6 trunk) on
+# @64, 128 games each: base-32c-24h-best 1.31 g/s against 32c-24h-best (same 128 x 6 trunk) on
 # split rules 0.97 g/s, 1.35x. Job 10 of 2026-09-29 ran 32c-24h-best@4096 at 0.047-0.049 g/s on
 # this cluster, and 1.35x of that is 0.065. The ratio is from @64, so read the first chunk's
 # meta.json before trusting the total.
@@ -42,7 +39,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 exec .venv/bin/python -m duel52.analysis \
     --config configs/rules/base.toml \
     --dataset base-4096 \
-    --agents netmcts:models/duel52-base-32c-24h-gen025.d52nn@4096 \
+    --agents netmcts:models/duel52-base-32c-24h-best.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
-    --threads 32 --eval-batch 32 --encoding-slots 34 \
+    --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES"

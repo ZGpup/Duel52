@@ -52,7 +52,7 @@ pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
     }
     let agent = agent.ok_or(
         "sandbox needs --agent, the model to ask, e.g.\n  \
-         --agent netmcts:models/duel52-base-32c-24h-gen025.d52nn@8192",
+         --agent netmcts:models/duel52-base-32c-24h-best.d52nn@8192",
     )?;
     let checkpoint = match &agent {
         AgentSpec::NetMcts { checkpoint, .. } | AgentSpec::NetPolicy { checkpoint } => checkpoint.clone(),
