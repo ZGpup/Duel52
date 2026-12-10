@@ -106,7 +106,8 @@ netmcts:<path>[@sims]  net-guided ISMCTS: PUCT over the policy prior,
 OPTIONS
   --variant <base|split|mirrored> which configuration (default: split — the project default)
   --two-power <bottom|discard>    the 2's power; `bottom` is the house rule (default)
-  --seed <n>                      game seed; the same seed always deals the same game
+  --seed <n|random>               game seed; the same seed always deals the same game.
+                                  `random` picks one and prints it (default: 1)
   --config <file>                 load a config file (overrides --variant/--two-power)
   --stalemate <plies>             quiet plies before a draw is declared (default 20)
   --stalemate-value <0..0.5>      what an engine-declared stalemate is worth TO A LEARNER,
@@ -366,6 +367,19 @@ fn next_value(args: &[String], i: &mut usize, name: &str) -> Result<String, Stri
         .ok_or_else(|| format!("{name} needs a value"))
 }
 
+/// A fresh seed for `--seed random`, with no dependency: `RandomState` is keyed from the
+/// OS's randomness, and the clock is folded in for good measure. Kept under a billion so it
+/// is short enough to read back and retype. The game itself stays deterministic — the seed is
+/// printed, and `--record` stores it, so the deal can always be replayed.
+fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        hasher.write_u128(now.as_nanos());
+    }
+    hasher.finish() % 1_000_000_000
+}
+
 fn next_number<T: std::str::FromStr>(
     args: &[String],
     i: &mut usize,
@@ -432,7 +446,17 @@ fn parse_options_from(
             "--encoding-slots" => {
                 encoding_slots = Some(next_number(args, &mut i, "--encoding-slots")?)
             }
-            "--seed" => opts.seed = next_number(args, &mut i, "--seed")?,
+            "--seed" => {
+                opts.seed = if args.get(i + 1).map(String::as_str) == Some("random") {
+                    i += 1;
+                    let seed = random_seed();
+                    // stderr, so a `--markdown` table on stdout is unchanged.
+                    eprintln!("--seed random: using seed {seed}");
+                    seed
+                } else {
+                    next_number(args, &mut i, "--seed")?
+                }
+            }
             "--games" => opts.games = Some(next_number(args, &mut i, "--games")?),
             "--threads" => {
                 let n: usize = next_number(args, &mut i, "--threads")?;

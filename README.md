@@ -27,7 +27,10 @@ cargo build --release
 # Play the trained agent. `--config` picks the ruleset. Leaving it off also plays canonical,
 # so it is written out to make it obvious which file to swap for a mod from configs/rules/,
 # such as two-blast-four-bomb.toml. The encoder size is read from the checkpoint.
+# `--seed random` deals a fresh game and prints its seed; `--record` appends the finished
+# game to a file you can replay and ask the model about afterwards (see below).
 ./target/release/duel52 play --config configs/rules/canonical.toml \
+    --seed random --record games/mine.jsonl \
     --opponent netmcts:models/duel52-32c-24h-best.d52nn@8192
 ```
 
@@ -164,7 +167,8 @@ disagree, which is the only place a strategy insight can come from.
 
 ```bash
 # Play, and append the finished game to a file.
-./target/release/duel52 play --encoding-slots 21 --seed 123 \
+# `--seed random` picks a fresh deal each time; a number deals that exact game again.
+./target/release/duel52 play --encoding-slots 21 --seed random \
     --record games/mine.jsonl \
     --opponent netmcts:models/duel52-32c-24h-best.d52nn@8192
 
