@@ -11,6 +11,11 @@
 //!
 //! Run `duel52 help` for usage.
 
+// In its own directory so Cargo does not take it for a second binary, as it would any `.rs`
+// file directly under `src/bin/`.
+#[path = "duel52/sandbox.rs"]
+mod sandbox;
+
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 
@@ -30,6 +35,7 @@ fn main() {
 
     let result = match command {
         "play" => cmd_play(&args[1..]),
+        "sandbox" => sandbox::cmd_sandbox(&args[1..]),
         "replay" => cmd_replay(&args[1..]),
         "stats" => cmd_stats(&args[1..]),
         "demo" => cmd_demo(&args[1..]),
@@ -69,6 +75,8 @@ fn usage() -> String {
 
 USAGE
   duel52 play    [options]        play against the engine in the terminal
+  duel52 sandbox --agent <net>    enter a game played elsewhere and ask the model about
+                                  it (--as, --load <file>, --save <file>)
   duel52 screen  [options]        screen every ruleset in configs/rules/, no training
   duel52 replay  [options]        walk a recorded game and see what the net thought
   duel52 demo    [options]        watch one random-vs-random game, action by action
@@ -100,7 +108,8 @@ netmcts:<path>[@sims]  net-guided ISMCTS: PUCT over the policy prior,
 OPTIONS
   --variant <base|split|mirrored> which configuration (default: split — the project default)
   --two-power <bottom|discard>    the 2's power; `bottom` is the house rule (default)
-  --seed <n>                      game seed; the same seed always deals the same game
+  --seed <n|random>               game seed; the same seed always deals the same game.
+                                  `random` picks one and prints it (default: 1)
   --config <file>                 load a config file (overrides --variant/--two-power)
   --stalemate <plies>             quiet plies before a draw is declared (default 20)
   --stalemate-value <0..0.5>      what an engine-declared stalemate is worth TO A LEARNER,
@@ -108,8 +117,9 @@ OPTIONS
                                   Training sets 0.0; see FINDINGS.md F3.6. Scoring and Elo
                                   are unaffected: a draw is still half a point there.
   --encoding-slots <n>            slots per side per lane the NN encoder reserves
-                                  (default 16, FINDINGS.md F2.7). Must match the
-                                  checkpoint: it is what fixes obs_dim.
+                                  (default 16, FINDINGS.md F2.7). Read from the
+                                  checkpoint when one is named, so it is only an
+                                  override; it must match: it is what fixes obs_dim.
 
   play only:
   --as <p0|p1>                    which side you take (default: p0, who moves first)
@@ -359,6 +369,19 @@ fn next_value(args: &[String], i: &mut usize, name: &str) -> Result<String, Stri
         .ok_or_else(|| format!("{name} needs a value"))
 }
 
+/// A fresh seed for `--seed random`, with no dependency: `RandomState` is keyed from the
+/// OS's randomness, and the clock is folded in for good measure. Kept under a billion so it
+/// is short enough to read back and retype. The game itself stays deterministic — the seed is
+/// printed, and `--record` stores it, so the deal can always be replayed.
+fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        hasher.write_u128(now.as_nanos());
+    }
+    hasher.finish() % 1_000_000_000
+}
+
 fn next_number<T: std::str::FromStr>(
     args: &[String],
     i: &mut usize,
@@ -376,7 +399,24 @@ fn next_number<T: std::str::FromStr>(
 /// is an error, since it is never clear which should win), then `--two-power` and
 /// `--stalemate` override individual fields.
 fn parse_options(args: &[String]) -> Result<Options, String> {
+    parse_options_with(args, &[])
+}
+
+/// [`parse_options`] for a command that peels its own `--checkpoint`, which then takes part
+/// in inferring `--encoding-slots` alongside every checkpoint an agent name carries.
+fn parse_options_with(args: &[String], checkpoints: &[&str]) -> Result<Options, String> {
+    parse_options_from(args, checkpoints, GameConfig::default())
+}
+
+/// [`parse_options_with`], starting from `base` rather than the default config when neither
+/// `--config` nor `--variant` is given. How `sandbox --load` takes its rules from the file.
+fn parse_options_from(
+    args: &[String],
+    checkpoints: &[&str],
+    base: GameConfig,
+) -> Result<Options, String> {
     let mut opts = Options::default();
+    opts.config = base;
     let mut from_file: Option<GameConfig> = None;
     let mut variant: Option<Variant> = None;
     let mut two_power: Option<TwoPower> = None;
@@ -408,7 +448,17 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             "--encoding-slots" => {
                 encoding_slots = Some(next_number(args, &mut i, "--encoding-slots")?)
             }
-            "--seed" => opts.seed = next_number(args, &mut i, "--seed")?,
+            "--seed" => {
+                opts.seed = if args.get(i + 1).map(String::as_str) == Some("random") {
+                    i += 1;
+                    let seed = random_seed();
+                    // stderr, so a `--markdown` table on stdout is unchanged.
+                    eprintln!("--seed random: using seed {seed}");
+                    seed
+                } else {
+                    next_number(args, &mut i, "--seed")?
+                }
+            }
             "--games" => opts.games = Some(next_number(args, &mut i, "--games")?),
             "--threads" => {
                 let n: usize = next_number(args, &mut i, "--threads")?;
@@ -504,8 +554,29 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
     if let Some(v) = stalemate_value {
         opts.config.stalemate_value = v;
     }
-    if let Some(n) = encoding_slots {
-        opts.config.encoding_slots = n;
+    // `--encoding-slots` is an override, not a requirement: every checkpoint already knows
+    // its own `obs_dim`, so absent the flag the slot count is read from whichever ones the
+    // command will load. Without a checkpoint it keeps the config's value.
+    match encoding_slots {
+        Some(n) => opts.config.encoding_slots = n,
+        None => {
+            if let Some(n) = infer_encoding_slots(&opts, checkpoints)? {
+                // A checkpoint built for a bigger deck than these rules allow — the shared-deck
+                // agent under the default split deck, most often. Say which flag is missing
+                // rather than letting `validate` report a slot count nobody typed.
+                if n > opts.config.max_slots_per_side {
+                    return Err(format!(
+                        "the checkpoint was built at {n} encoding slots, but these rules ({}) \
+                         allow at most {} cards on one side of a lane, so it was trained on \
+                         other rules. Pass the matching --config, e.g. --config \
+                         configs/rules/base.toml for the shared-deck agent",
+                        opts.config.rules_label(),
+                        opts.config.max_slots_per_side
+                    ));
+                }
+                opts.config.encoding_slots = n;
+            }
+        }
     }
     // Naming an advisor is a request for hints, so `--hint-agent` alone works and nobody has
     // to discover that it silently did nothing without `--hint` next to it.
@@ -516,6 +587,48 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         .validate()
         .map_err(|e| format!("bad config: {e}"))?;
     Ok(opts)
+}
+
+/// The `encoding_slots` every checkpoint the command will load agrees on, or `None` when it
+/// loads none. Two checkpoints built at different slot counts cannot share one encoder, so
+/// that is an error here rather than a layout mismatch from whichever loads second.
+fn infer_encoding_slots(opts: &Options, extra: &[&str]) -> Result<Option<usize>, String> {
+    let mut paths: Vec<&str> = extra.to_vec();
+    let specs = opts
+        .roster
+        .iter()
+        .flatten()
+        .chain(&opts.opponent)
+        .chain(&opts.hint_agent)
+        .chain(&opts.agent_a)
+        .chain(&opts.agent_b);
+    for spec in specs {
+        match spec {
+            AgentSpec::NetPolicy { checkpoint } | AgentSpec::NetMcts { checkpoint, .. } => {
+                paths.push(checkpoint)
+            }
+            _ => {}
+        }
+    }
+    let mut found: Option<(usize, &str)> = None;
+    for path in paths {
+        let path_ref = std::path::Path::new(path);
+        let Some(slots) = duel52_engine::nn::Weights::encoding_slots_of(path_ref, &opts.config)?
+        else {
+            // Leave the config's value and let `Weights::load` name the field that moved.
+            continue;
+        };
+        match found {
+            Some((seen, other)) if seen != slots => {
+                return Err(format!(
+                    "`{other}` was built at --encoding-slots {seen} and `{path}` at {slots}; \
+                     one game has one encoder, so they cannot be loaded together"
+                ))
+            }
+            _ => found = Some((slots, path)),
+        }
+    }
+    Ok(found.map(|(slots, _)| slots))
 }
 
 // ====================================================================== commands ==
@@ -546,7 +659,7 @@ fn cmd_card_value(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     let checkpoint = checkpoint.ok_or("card-value needs --checkpoint <path.d52nn>")?;
-    let opts = parse_options(&rest)?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let positions = opts.games_or(200);
 
     // Cross-ruleset is refused here for the same reason it is on `probe`: this produces a
@@ -1605,8 +1718,8 @@ fn cmd_nn_dump(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let opts = parse_options(&rest)?;
     let checkpoint = checkpoint.ok_or("nn-dump needs --checkpoint <path>")?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let out_path = out_path.ok_or("nn-dump needs --out <path>")?;
     let games = opts.games_or(20);
     if max_rows == 0 {
@@ -3282,8 +3395,8 @@ fn cmd_selfplay(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let opts = parse_options(&rest)?;
     let checkpoint = checkpoint.ok_or("selfplay needs --checkpoint <path>")?;
+    let opts = parse_options_with(&rest, &[&checkpoint])?;
     let out_path = out_path.ok_or("selfplay needs --out <path>")?;
     let games = opts.games_or(1000);
     if sp.sims == 0 {

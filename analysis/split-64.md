@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-09-11 00:11 UTC · corpus schema 1 · figures in [`split-64.html`](split-64.html)
+Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split-64.html`](split-64.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -32,13 +32,13 @@ Every agent plays **itself**. Intervals are 95% and clustered on the deal, since
 
 ## Corpora
 
-One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. A deal is played twice with the seats swapped, so games = 2 × deals.
+One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. *Trained on* is the ruleset the checkpoint was stamped with; ⚠️ marks a control that played rules it was not trained on (`duel52 analyze --allow-cross-ruleset`). A deal is played twice with the seats swapped, so games = 2 × deals.
 
-| model | agent | games | deals | chunks | card rows | games/sec | cpu time |
-|---|---|---:|---:|---:|---:|---:|---:|
-| gen031@64 | netmcts:models/duel52-split-gen031.d52nn@64 | 2,000 | 1,000 | 8 | 80,422 | 8.452 | 0.07 h |
-| lane-gen032@64 | netmcts:models/duel52-split-lane-gen032.d52nn@64 | 2,000 | 1,000 | 8 | 81,611 | 2.965 | 0.19 h |
-| 32c-24h-best@64 | netmcts:models/duel52-32c-24h-best.d52nn@64 | 2,000 | 1,000 | 8 | 80,932 | 1.614 | 0.34 h |
+| model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| gen031@64 | netmcts:models/duel52-split-gen031.d52nn@64 | — | 2,000 | 1,000 | 8 | 80,422 | 8.452 | 0.07 h |
+| lane-gen032@64 | netmcts:models/duel52-split-lane-gen032.d52nn@64 | — | 2,000 | 1,000 | 8 | 81,611 | 2.965 | 0.19 h |
+| 32c-24h-best@64 | netmcts:models/duel52-32c-24h-best.d52nn@64 | — | 2,000 | 1,000 | 8 | 80,932 | 1.614 | 0.34 h |
 
 ## First vs second player
 
@@ -92,7 +92,7 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 ## Average card flip turn
 
-The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a 5's cascade or by springing a 3's Trap went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
+The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a cascade or by coming back after being killed went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
@@ -385,21 +385,19 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 ## How cards die: face-up or face-down
 
-Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
-
-One group of ranks cannot die face-down at all: a face-down card with a death trigger springs face-up instead of dying (§6), so it is either killed face-up later or not killed at all. In these corpora that is **3**, which is why they read 1.000 below.
+Every card that entered play and was killed, split by which side it was showing when it was killed. A card killed face-down that comes back face-up counts as killed face-down, once — it is not counted again if it is killed later.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| gen031@64 | 33.99 | 84.5% | 0.9424 ± 0.0018 | 0.0576 |
-| lane-gen032@64 | 33.00 | 80.9% | 0.9502 ± 0.0019 | 0.0498 |
-| 32c-24h-best@64 | 32.04 | 79.2% | 0.9333 ± 0.0025 | 0.0667 |
+| gen031@64 | 34.06 | 84.7% | 0.9297 ± 0.0022 | 0.0703 |
+| lane-gen032@64 | 33.11 | 81.2% | 0.9348 ± 0.0023 | 0.0652 |
+| 32c-24h-best@64 | 32.20 | 79.6% | 0.9074 ± 0.0029 | 0.0926 |
 
 | rank | power | gen031@64 | n | lane-gen032@64 | n | 32c-24h-best@64 | n |
 |---|---|---:|---:|---:|---:|---:|---:|
 | A | Action | 0.955 ± 0.006 | 5,922 | 0.981 ± 0.004 | 5,638 | 0.966 ± 0.005 | 5,597 |
 | 2 | View | 0.916 ± 0.008 | 5,680 | 0.878 ± 0.010 | 4,939 | 0.926 ± 0.008 | 5,084 |
-| 3 | Trap | 1.000 ± 0.000 | 4,079 | 1.000 ± 0.000 | 4,659 | 1.000 ± 0.000 | 4,555 |
+| 3 | Trap | 0.792 ± 0.013 | 4,211 | 0.789 ± 0.012 | 4,892 | 0.653 ± 0.015 | 4,860 |
 | 4 | Foresight | 0.923 ± 0.008 | 5,304 | 0.896 ± 0.010 | 4,023 | 0.880 ± 0.010 | 4,885 |
 | 5 | Flip | 0.929 ± 0.007 | 5,140 | 0.933 ± 0.007 | 5,041 | 0.897 ± 0.009 | 4,660 |
 | 6 | Freeze | 0.912 ± 0.009 | 4,774 | 0.922 ± 0.008 | 5,291 | 0.881 ± 0.011 | 3,847 |
@@ -417,7 +415,7 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 |---|---|---:|---:|---:|
 | A | Action | 0.929 ± 0.007 | 0.894 ± 0.008 | 0.884 ± 0.008 |
 | 2 | View | 0.875 ± 0.008 | 0.786 ± 0.010 | 0.814 ± 0.011 |
-| 3 | Trap | 0.744 ± 0.011 | 0.735 ± 0.011 | 0.773 ± 0.011 |
+| 3 | Trap | 0.768 ± 0.011 | 0.771 ± 0.011 | 0.825 ± 0.010 |
 | 4 | Foresight | 0.839 ± 0.008 | 0.685 ± 0.011 | 0.772 ± 0.010 |
 | 5 | Flip | 0.820 ± 0.009 | 0.825 ± 0.010 | 0.755 ± 0.011 |
 | 6 | Freeze | 0.774 ± 0.010 | 0.823 ± 0.009 | 0.646 ± 0.013 |
@@ -435,19 +433,19 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 
 ## What becomes of a face-down card
 
-Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The five outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them.
+Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The four outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them. A card killed face-down that comes back face-up counts as killed face-down.
 
-| model | flipped by choice | flipped by a cascade | sprang its trap | killed face-down | face-down at the end | ever face-up |
-|---|---:|---:|---:|---:|---:|---:|
-| gen031@64 | 0.947 | 0.008 | 0.009 | 0.022 | 0.015 | 0.964 |
-| lane-gen032@64 | 0.897 | 0.040 | 0.013 | 0.030 | 0.021 | 0.949 |
-| 32c-24h-best@64 | 0.868 | 0.050 | 0.022 | 0.037 | 0.022 | 0.940 |
+| model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
+|---|---:|---:|---:|---:|---:|
+| gen031@64 | 0.947 | 0.008 | 0.031 | 0.015 | 0.955 |
+| lane-gen032@64 | 0.897 | 0.040 | 0.043 | 0.021 | 0.936 |
+| 32c-24h-best@64 | 0.868 | 0.050 | 0.059 | 0.022 | 0.918 |
 
 | rank | power | gen031@64 | n | lane-gen032@64 | n | 32c-24h-best@64 | n |
 |---|---|---:|---:|---:|---:|---:|---:|
 | A | Action | 0.991 ± 0.003 | 5,445 | 0.995 ± 0.002 | 5,375 | 0.988 ± 0.003 | 5,401 |
 | 2 | View | 0.942 ± 0.007 | 5,637 | 0.864 ± 0.010 | 5,431 | 0.933 ± 0.007 | 5,393 |
-| 3 | Trap | 0.917 ± 0.008 | 4,490 | 0.933 ± 0.007 | 5,347 | 0.970 ± 0.005 | 4,894 |
+| 3 | Trap | 0.779 ± 0.013 | 4,490 | 0.765 ± 0.013 | 5,347 | 0.660 ± 0.015 | 4,894 |
 | 4 | Foresight | 0.948 ± 0.006 | 5,429 | 0.859 ± 0.010 | 4,978 | 0.874 ± 0.010 | 5,433 |
 | 5 | Flip | 0.956 ± 0.006 | 5,305 | 0.947 ± 0.006 | 5,147 | 0.915 ± 0.008 | 5,212 |
 | 6 | Freeze | 0.935 ± 0.007 | 5,258 | 0.921 ± 0.008 | 5,514 | 0.848 ± 0.011 | 5,046 |
@@ -459,13 +457,13 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.924 ± 0.008 | 4,746 | 0.957 ± 0.006 | 5,132 | 0.919 ± 0.008 | 5,316 |
 | K | Empower | 0.956 ± 0.006 | 5,094 | 0.933 ± 0.007 | 5,403 | 0.905 ± 0.009 | 5,268 |
 
-*Share of each rank played from hand that was ever face-up, by any cause.*
+*Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
 | rank | power | gen031@64 | lane-gen032@64 | 32c-24h-best@64 |
 |---|---|---:|---:|---:|
 | A | Action | 0.009 ± 0.003 | 0.004 ± 0.002 | 0.012 ± 0.003 |
 | 2 | View | 0.051 ± 0.006 | 0.091 ± 0.008 | 0.044 ± 0.006 |
-| 3 | Trap | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.000 ± 0.000 |
+| 3 | Trap | 0.138 ± 0.011 | 0.169 ± 0.011 | 0.309 ± 0.014 |
 | 4 | Foresight | 0.037 ± 0.005 | 0.062 ± 0.007 | 0.084 ± 0.008 |
 | 5 | Flip | 0.025 ± 0.004 | 0.045 ± 0.006 | 0.063 ± 0.007 |
 | 6 | Freeze | 0.044 ± 0.006 | 0.055 ± 0.006 | 0.060 ± 0.007 |
@@ -477,7 +475,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.040 ± 0.006 | 0.021 ± 0.004 | 0.042 ± 0.006 |
 | K | Empower | 0.032 ± 0.005 | 0.053 ± 0.006 | 0.074 ± 0.008 |
 
-*Share killed while still face-down — the power never fired.*
+*Share killed while still face-down.*
 
 *The 3 figures are in [`split-64.html`](split-64.html#what-becomes-of-a-face-down-card).*
 
@@ -491,7 +489,23 @@ Two answers to the same question, by different routes, and they are worth readin
 
 The *dealt* table is the one with an identification argument behind it: the opening hand is dealt at random, so how many of a rank you were dealt is randomly assigned and its coefficient is a causal effect rather than a correlation. The *unlock* table is what you were still holding, which you chose, and it is descriptive.
 
-> The counterfactual table is not available for these corpora — no agent carries a checkpoint, the engine binary was not found, or `card-value` refused the ruleset (it needs a rank to be plausibly hidden, which `mirrored` almost never allows). It is the only measurement here that cannot come from played games.
+| rank | power | gen031@64 | lane-gen032@64 | 32c-24h-best@64 |
+|---|---|---:|---:|---:|
+| A | Action | +0.73 ± 0.11 | +3.50 ± 0.14 | +1.27 ± 0.08 |
+| 2 | View | -2.70 ± 0.07 | -2.99 ± 0.13 | -2.59 ± 0.06 |
+| 3 | Trap | +0.06 ± 0.11 | -1.62 ± 0.16 | -0.02 ± 0.07 |
+| 4 | Foresight | -2.01 ± 0.09 | -3.83 ± 0.13 | -1.79 ± 0.08 |
+| 5 | Flip | -0.69 ± 0.10 | +1.21 ± 0.17 | -1.14 ± 0.08 |
+| 6 | Freeze | -0.43 ± 0.08 | -0.97 ± 0.15 | -2.36 ± 0.08 |
+| 7 | Heal All | +0.92 ± 0.13 | +1.97 ± 0.15 | +3.03 ± 0.12 |
+| 8 | Retaliate | +2.82 ± 0.11 | +0.67 ± 0.15 | +3.18 ± 0.10 |
+| 9 | Nimble | +0.36 ± 0.09 | -0.12 ± 0.10 | +0.12 ± 0.09 |
+| 10 | Twinstrike | -0.72 ± 0.07 | -1.19 ± 0.12 | +0.17 ± 0.07 |
+| J | Taunt | +0.82 ± 0.10 | +2.46 ± 0.20 | +2.14 ± 0.11 |
+| Q | Move | +2.32 ± 0.15 | +2.24 ± 0.13 | +0.45 ± 0.13 |
+| K | Empower | -1.48 ± 0.09 | -1.31 ± 0.12 | -2.44 ± 0.09 |
+
+*`duel52 card-value`: holding the position fixed, what is this card worth in hand rather than an average card, in win-probability points? Each column is that checkpoint's own value head.*
 
 | rank | power | gen031@64 | lane-gen032@64 | 32c-24h-best@64 |
 |---|---|---:|---:|---:|

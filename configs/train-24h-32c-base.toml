@@ -18,11 +18,10 @@
 #
 # The two runs are in the same position: a non-canonical ruleset, from scratch, with no
 # shipped checkpoint allowed on the panel. So the mod-traps file is the right template, and the
-# body below is its body verbatim except where marked. **Three things moved against it:**
+# body below is its body verbatim except where marked. **Two things moved against it:**
 #
 #   1. `[game].rules_file` — `configs/rules/base.toml`, the shared deck. See below.
-#   2. `[game].encoding_slots` — **34, not 21.** Forced by the deck, not chosen. See `[game]`.
-#   3. A fresh seed block, 50,000,000. See `[run]`.
+#   2. A fresh seed block, 50,000,000. See `[run]`.
 #
 # **What did not move, on purpose:** the trunk, the generation size, the LR schedule (still
 # keyed to generations 21 and 39), the 0.50 gate threshold (owner's call, 2026-09-28: match
@@ -61,7 +60,7 @@
 # two panel rows as a cliff detector, then held-out value MSE from generation 10. ⚠️ **There is
 # no strength column**, because every checkpoint here is split-deck and refused under these rules.
 # Answer that question offline, with the analysis document at `--config configs/rules/base.toml
-# --encoding-slots 34`.
+# --encoding-slots 21`.
 #
 # ⚠️ **Copy `log.jsonl` back off the box.** It is the whole provenance.
 
@@ -71,22 +70,11 @@
 # exclusive in the CLI.
 rules_file = "configs/rules/base.toml"
 
-# ⚠️ **Changed: 34, not 21, and forced.** `encoding_slots` has to cover the most cards one side
-# of one lane can ever hold, because the encoder *asserts* rather than truncating. On the split
-# deck that bound is 21 (26 owned minus 5 removed), which is why 21 is "assertion-proof" there.
-# The base preset's bound is **34** (`configs/base.toml`, `max_slots_per_side`): the shared
-# pile and the 2's bottoming let one player end up with more than 21 cards. And the bound is
-# reached in practice. `gen063@1` against `random` reported 20 cards on one side of one lane
-# under the split deck, one short of the cap. An assert at hour 15 is also not recoverable,
-# because a seeded run replays into the same assert on `--resume`.
-#
-# What it costs is small. The trunk, which is the whole search cost, does not change. The input
-# layer walks only non-zeros, the policy head is masked to legal logits in search, and only the
-# fit (~6% of a generation) pays for the wider dense head. It also moves both layout hashes,
-# which does not matter from scratch.
-# ⚠️ **Every later command on this run's checkpoints must pass `--encoding-slots 34`.** A
-# mismatch fails loudly at load time, so it cannot go wrong silently.
-encoding_slots = 34
+# 21, as on the split deck. `encoding_slots` has to cover the most cards one side of one lane
+# can ever hold, because the encoder *asserts* rather than truncating. Under the shared deck
+# that is still 21: the 26-card pile alternates 13/13, the house 2 leaves both the pile and the
+# hand unchanged, and nothing moves a card between sides, so a side holds at most 5 + 13 + 3.
+encoding_slots = 21
 stalemate_value = 0.0             # FINDINGS.md F3.6
 
 [net]

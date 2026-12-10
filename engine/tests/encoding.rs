@@ -1005,6 +1005,33 @@ fn phase3_a_checkpoint_from_a_different_layout_is_refused() {
     );
 }
 
+/// The CLI reads `--encoding-slots` from the checkpoint when the flag is absent, so the slot
+/// count recovered from the header must be exactly the one the checkpoint was saved at — and
+/// recovering it under the config the user is about to load with must then load cleanly.
+#[test]
+fn phase3_a_checkpoint_names_its_own_encoding_slots() {
+    for slots in [16, 21, 34] {
+        let mut config = GameConfig::default();
+        config.max_slots_per_side = config.max_slots_per_side.max(slots);
+        config.encoding_slots = slots;
+        let arch = test_arch(&config);
+        let path = std::env::temp_dir().join(format!(
+            "duel52-slots-{slots}-{}.d52nn",
+            std::process::id()
+        ));
+        Weights::random(11, arch).save(&path, &config).expect("save");
+
+        let mut fresh = config.clone();
+        fresh.encoding_slots = 16;
+        let found = Weights::encoding_slots_of(&path, &fresh).expect("read header");
+        fresh.encoding_slots = found.expect("some slot count reproduces the hash");
+        let loaded = Weights::load(&path, &fresh);
+        std::fs::remove_file(&path).ok();
+        assert_eq!(found, Some(slots));
+        loaded.expect("the inferred slot count loads");
+    }
+}
+
 /// The hashes have to be reachable from Python without reimplementing them, which is what
 /// `duel52.encoding_spec()` is for. Here we only pin that they are stable across calls and
 /// distinct from each other — a copy-paste that hashed the observation string twice would

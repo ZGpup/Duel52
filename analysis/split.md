@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-09-11 00:11 UTC · corpus schema 1 · figures in [`split.html`](split.html)
+Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split.html`](split.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -32,12 +32,12 @@ Every agent plays **itself**. Intervals are 95% and clustered on the deal, since
 
 ## Corpora
 
-One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. A deal is played twice with the seats swapped, so games = 2 × deals.
+One agent per column, each playing **itself**. Every corpus in this document was played under the ruleset named in the header, and the reader refuses to merge two that were not. *Trained on* is the ruleset the checkpoint was stamped with; ⚠️ marks a control that played rules it was not trained on (`duel52 analyze --allow-cross-ruleset`). A deal is played twice with the seats swapped, so games = 2 × deals.
 
-| model | agent | games | deals | chunks | card rows | games/sec | cpu time |
-|---|---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | netmcts:models/duel52-split-gen031.d52nn@1000 | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
-| lane-gen032@1000 | netmcts:models/duel52-split-lane-gen032.d52nn@1000 | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
+| model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| gen031@1000 | netmcts:models/duel52-split-gen031.d52nn@1000 | — | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
+| lane-gen032@1000 | netmcts:models/duel52-split-lane-gen032.d52nn@1000 | — | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
 
 ## First vs second player
 
@@ -88,7 +88,7 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 ## Average card flip turn
 
-The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a 5's cascade or by springing a 3's Trap went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
+The turn a card goes face-up. The main table counts **only flips its owner chose** — a card turned up by a cascade or by coming back after being killed went face-up without anyone deciding to, and averaging those in answers a different question. Base cards are tabled separately: they cannot be flipped before the unlock, so their timing is a fact about the unlock rather than about the card.
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
@@ -377,20 +377,18 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 ## How cards die: face-up or face-down
 
-Every card that entered play and was killed, split by which side it was showing when it died. A face-down card is a blank 2-HP card whatever its rank (§5), so dying face-down means its power never did anything — the flip that would have paid for it never happened.
-
-One group of ranks cannot die face-down at all: a face-down card with a death trigger springs face-up instead of dying (§6), so it is either killed face-up later or not killed at all. In these corpora that is **3**, which is why they read 1.000 below.
+Every card that entered play and was killed, split by which side it was showing when it was killed. A card killed face-down that comes back face-up counts as killed face-down, once — it is not counted again if it is killed later.
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| gen031@1000 | 34.19 | 83.9% | 0.9409 ± 0.0019 | 0.0591 |
-| lane-gen032@1000 | 33.37 | 81.1% | 0.9499 ± 0.0017 | 0.0501 |
+| gen031@1000 | 34.30 | 84.2% | 0.9168 ± 0.0024 | 0.0832 |
+| lane-gen032@1000 | 33.51 | 81.4% | 0.9274 ± 0.0021 | 0.0726 |
 
 | rank | power | gen031@1000 | n | lane-gen032@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.967 ± 0.005 | 5,831 | 0.982 ± 0.004 | 5,685 |
 | 2 | View | 0.885 ± 0.009 | 5,534 | 0.882 ± 0.009 | 4,982 |
-| 3 | Trap | 1.000 ± 0.000 | 4,333 | 1.000 ± 0.000 | 4,663 |
+| 3 | Trap | 0.636 ± 0.014 | 4,565 | 0.692 ± 0.013 | 4,938 |
 | 4 | Foresight | 0.889 ± 0.009 | 5,313 | 0.894 ± 0.009 | 4,349 |
 | 5 | Flip | 0.915 ± 0.008 | 5,070 | 0.927 ± 0.008 | 5,051 |
 | 6 | Freeze | 0.934 ± 0.007 | 5,010 | 0.914 ± 0.008 | 5,161 |
@@ -408,7 +406,7 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 |---|---|---:|---:|
 | A | Action | 0.914 ± 0.007 | 0.897 ± 0.008 |
 | 2 | View | 0.856 ± 0.009 | 0.785 ± 0.011 |
-| 3 | Trap | 0.751 ± 0.011 | 0.734 ± 0.011 |
+| 3 | Trap | 0.791 ± 0.011 | 0.778 ± 0.011 |
 | 4 | Foresight | 0.838 ± 0.009 | 0.720 ± 0.011 |
 | 5 | Flip | 0.810 ± 0.009 | 0.812 ± 0.010 |
 | 6 | Freeze | 0.799 ± 0.010 | 0.802 ± 0.010 |
@@ -426,18 +424,18 @@ One group of ranks cannot die face-down at all: a face-down card with a death tr
 
 ## What becomes of a face-down card
 
-Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The five outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them.
+Every card is played face-down, so this is the whole population: of the cards you put on the board, how many ever come up, how many are killed before they do, and how many are still hidden when the game ends. The four outcomes partition the cards played from hand — base cards are excluded, since nobody chose to play them. A card killed face-down that comes back face-up counts as killed face-down.
 
-| model | flipped by choice | flipped by a cascade | sprang its trap | killed face-down | face-down at the end | ever face-up |
-|---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | 0.924 | 0.018 | 0.020 | 0.025 | 0.013 | 0.962 |
-| lane-gen032@1000 | 0.878 | 0.056 | 0.019 | 0.029 | 0.018 | 0.954 |
+| model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
+|---|---:|---:|---:|---:|---:|
+| gen031@1000 | 0.924 | 0.018 | 0.046 | 0.013 | 0.941 |
+| lane-gen032@1000 | 0.878 | 0.056 | 0.048 | 0.018 | 0.934 |
 
 | rank | power | gen031@1000 | n | lane-gen032@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.994 ± 0.002 | 5,448 | 0.997 ± 0.002 | 5,405 |
 | 2 | View | 0.903 ± 0.008 | 5,612 | 0.873 ± 0.009 | 5,489 |
-| 3 | Trap | 0.933 ± 0.007 | 4,773 | 0.944 ± 0.007 | 5,354 |
+| 3 | Trap | 0.638 ± 0.015 | 4,773 | 0.689 ± 0.013 | 5,354 |
 | 4 | Foresight | 0.916 ± 0.008 | 5,444 | 0.873 ± 0.009 | 5,148 |
 | 5 | Flip | 0.942 ± 0.006 | 5,301 | 0.947 ± 0.006 | 5,261 |
 | 6 | Freeze | 0.956 ± 0.006 | 5,360 | 0.919 ± 0.008 | 5,525 |
@@ -449,13 +447,13 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.963 ± 0.005 | 5,039 | 0.979 ± 0.004 | 5,315 |
 | K | Empower | 0.944 ± 0.006 | 5,274 | 0.937 ± 0.007 | 5,460 |
 
-*Share of each rank played from hand that was ever face-up, by any cause.*
+*Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
 | rank | power | gen031@1000 | lane-gen032@1000 |
 |---|---|---:|---:|
 | A | Action | 0.005 ± 0.002 | 0.003 ± 0.001 |
 | 2 | View | 0.080 ± 0.007 | 0.084 ± 0.008 |
-| 3 | Trap | 0.000 ± 0.000 | 0.000 ± 0.000 |
+| 3 | Trap | 0.295 ± 0.014 | 0.254 ± 0.012 |
 | 4 | Foresight | 0.067 ± 0.007 | 0.064 ± 0.007 |
 | 5 | Flip | 0.042 ± 0.005 | 0.046 ± 0.006 |
 | 6 | Freeze | 0.027 ± 0.005 | 0.057 ± 0.006 |
@@ -467,7 +465,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 | Q | Move | 0.017 ± 0.004 | 0.011 ± 0.003 |
 | K | Empower | 0.045 ± 0.006 | 0.051 ± 0.006 |
 
-*Share killed while still face-down — the power never fired.*
+*Share killed while still face-down.*
 
 *The 2 figures are in [`split.html`](split.html#what-becomes-of-a-face-down-card).*
 

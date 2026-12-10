@@ -13,10 +13,10 @@
 # same game its own name, so a training run's shards and checkpoints say which game they are.
 # It hashes identically to `variant:base`, which `rulesets.rs` expects as an alias.
 #
-# ⚠️ **Train at `encoding_slots = 34`, not 21.** The base preset's legality bound
-# (`max_slots_per_side`) is 34, not the split deck's 21. At 21 the encoder can assert mid-run,
-# and because everything is seeded, a resumed run would hit the same assert again.
-# `configs/train-24h-32c-base.toml` has the argument.
+# Train at `encoding_slots = 21`, as on the split deck. One side of one lane can never hold
+# more: the 26-card pile alternates 13/13, the house 2 leaves both the pile and the hand
+# unchanged, and nothing moves a card between sides, so a side holds at most 5 + 13 + 3.
+# `configs/train-24h-32c-base.toml` is its run.
 
 include = "canonical.toml"
 rules_name = "base-2026-09"

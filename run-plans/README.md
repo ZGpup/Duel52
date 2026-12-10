@@ -11,3 +11,4 @@ did goes into `FINDINGS.md`, `models/README.md` and the analysis documents. Add 
 | Plan | What |
 |---|---|
 | [2026-09-29](2026-09-29.md) | Five 4096-sim analysis corpora, a base-rules AlphaZero run, two 24 h R-NaD runs. Slurm |
+| [2026-10-05](2026-10-05.md) | One 4096-sim analysis corpus: the base-rules agent on base rules. Slurm |
