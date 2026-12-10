@@ -229,6 +229,16 @@ class RNaDRun:
             "actor_secs": acted - started,
             "learner_secs": learned - acted,
         }
+        if self.device.type == "mps":
+            # ⚠️ Load-bearing on MPS. Every step's batch holds a different number of positions,
+            # so its several-hundred-MB tensors never quite fit the blocks the caching
+            # allocator kept from the last step. Live memory stays at ~0.6 GB, but the driver's
+            # pool grew ~0.15 GB a step and the first rnad-3h-base attempt died out of memory
+            # at step ~245 (8.5 GB allocated, 33.7 GB "other"). Returning the cache each step
+            # holds it flat.
+            torch.mps.empty_cache()
+            record["mps_allocated_gb"] = torch.mps.current_allocated_memory() / 2**30
+            record["mps_driver_gb"] = torch.mps.driver_allocated_memory() / 2**30
         self.elapsed += learned - started
         record["elapsed"] = self.elapsed
         self._log(record)
