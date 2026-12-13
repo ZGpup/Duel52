@@ -8,7 +8,7 @@
 //! including both hands, both base cards and the order of the draw pile. That is the same
 //! insight the `.d52sp` trajectory format is built on.
 //!
-//! The occasion for it: the project owner beat `gen016` 5–0 and **not one move was written
+//! The occasion for it: the project owner beat `split-az-third` 5–0 and **not one move was written
 //! down**. No seeds, no moves, no way to ask what the net was thinking when it played the
 //! moves that lost. The human series is the only external measurement this project has
 //! (everything else is scored against agents it wrote itself, on a ladder anchored at

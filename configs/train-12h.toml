@@ -60,7 +60,7 @@ stalemate_value = 0.0             # FINDINGS.md F3.6
 # **The lane-equivariant network** — PLAN.md §4.2b, FINDINGS.md F4.6. The trunk runs once per
 # lane with one shared set of weights and the lanes interact only through their mean, so a lane
 # preference is unrepresentable rather than merely small: policy TV 0.000 and agreement 128/128
-# on a random init, against gen031's augmented 0.039 and 114/128.
+# on a random init, against split-az-fifth's augmented 0.039 and 114/128.
 arch = "lane"
 
 # `[STAGE 1]` **`blocks` is a measurement.** Depth is the whole cost on this architecture: the
@@ -213,21 +213,21 @@ sims = 256
 # loop is working, and flat-or-falling while the mirror gate keeps passing is the exploitability
 # signature PLAN.md's tripwire 2 is looking for.
 #
-# ⚠️ **Read the third column's slope, never its level.** It scores gen031 at **@64** against the
+# ⚠️ **Read the third column's slope, never its level.** It scores split-az-fifth at **@64** against the
 # candidate's @256 — a deliberate 4:1 search handicap, because a from-scratch net reads 0.00
-# against gen031@256 for many generations and a column pinned at zero says nothing. In
+# against split-az-fifth@256 for many generations and a column pinned at zero says nothing. In
 # `runs/sixth` this row reached 0.515 while the honest equal-simulation match was
 # 0.3233 ± 0.0527, i.e. −128 Elo, and F3.8/F4.4 price 64 → 256 at ~+141 Elo, very nearly the
-# whole gap. **The run's real result is an equal-sims match against gen031, run at the end.**
+# whole gap. **The run's real result is an equal-sims match against split-az-fifth, run at the end.**
 #
-# Do not add a gen031@256 row to this panel to get that number sooner. The panel is a veto
+# Do not add a split-az-fifth@256 row to this panel to get that number sooner. The panel is a veto
 # keyed to each row's high-water mark with no confidence interval, and a rising row measured at
 # 300 games near 0.5 has a standard error of 0.029 — so `reference_tolerance` below is under two
 # of them, the high-water mark is itself noise-inflated, and a row that plateaus mid-range would
 # false-veto often enough to trip `max_consecutive_refusals`. The honest number is free to get
 # another way: the checkpoints are on disk, so run the equal-sims match on the laptop against a
 # downloaded `genNNN.d52nn` while the box keeps working.
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen031.d52nn@64"]
+reference = ["random", "greedy", "netmcts:models/duel52-split-az-fifth.d52nn@64"]
 reference_games = 300
 
 # A saturated row is re-run at 60 games, not 300: once a row's best-ever reaches 0.99 it has
@@ -248,7 +248,7 @@ reference_saturated_at = 0.99
 #
 # Simulated, 40 generations at 300 games, 40,000 trials, veto = observed < best_ever − tol:
 #
-#   trajectory of the gen031@64 row     tol 0.05                tol 0.10
+#   trajectory of the split-az-fifth@64 row     tol 0.05                tol 0.10
 #   rising fast, 0.10 → 0.50            7.4% of gens,  0.4%     0.2%, 0.0%
 #   rising, 0.30 → 0.50                17.7% of gens,  6.0%     1.0%, 0.0%
 #   nearly flat mid-range at 0.50      29.2% of gens, 20.5%     2.5%, 0.1%

@@ -53,9 +53,9 @@ fn reserve_configs() -> Vec<(PowerId, GameConfig)> {
 ///
 /// Pinned against literal hashes rather than derived, because a derived comparison would move
 /// with the code it is checking. `b1355a841a1fdc4a` is independently corroborated: it is the
-/// value written into the header of all six checkpoints in `models/`, including
-/// `duel52-split-lane-gen032` and the two from the 32-core run, and those files were produced
-/// before the reserve was written.
+/// value written into the header of every checkpoint in `models/`, including
+/// `duel52-split-az-seventh` and the two from the 32-core split run, and those files were
+/// produced before the reserve was written.
 ///
 /// If this fails, **every trained agent in the repository is dead** and no `runs/` directory
 /// can be resumed. It is not a test to update to match new behaviour; it is a test to revert

@@ -811,7 +811,7 @@ fn phase4_a_lane_checkpoint_round_trips() {
 }
 
 /// ⚠️ **`CLAUDE.md`'s "all three still load" is a promise.** The `arch` header key was added
-/// after gen016, gen022 and gen031 were written, so it has to be *optional* on read and mean
+/// after split-az-third, split-az-fourth and split-az-fifth were written, so it has to be *optional* on read and mean
 /// `mlp` when absent. A version bump would have been the obvious move and would have retired
 /// three shipped checkpoints for nothing.
 #[test]

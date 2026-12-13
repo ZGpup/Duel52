@@ -5,7 +5,7 @@
 //! hands, both base cards, the order of the draw pile and the ten cards removed unseen.
 //! Everything here is an attempt to break that claim.
 //!
-//! The occasion: the owner beat `gen016` 5–0 and not one ply was written down. The human
+//! The occasion: the owner beat `split-az-third` 5–0 and not one ply was written down. The human
 //! series is the only external measurement this project has, and it was not being kept.
 
 use duel52_engine::record::{prepare, read_all, GameRecord, FORMAT};
@@ -121,7 +121,7 @@ fn phase4_a_hinted_game_says_so_and_an_unassisted_one_stays_silent() {
         None
     );
 
-    let advisor = "netmcts:models/duel52-split-gen031.d52nn@256";
+    let advisor = "netmcts:models/duel52-split-az-fifth.d52nn@256";
     let hinted = plain.clone().with_hint(Some(advisor.to_string()));
     let parsed = GameRecord::parse(&hinted.to_json_line()).expect("a hinted line parses");
     assert_eq!(parsed.hint.as_deref(), Some(advisor));
@@ -266,7 +266,7 @@ fn phase4_a_records_file_reads_back_in_the_order_it_was_written() {
 
 #[test]
 fn phase4_recording_into_a_directory_that_does_not_exist_yet_creates_it() {
-    // `--record games/owner-vs-gen006.jsonl` with no `games/` directory failed at the *end*
+    // `--record games/owner-vs-split-az-fourth.jsonl` with no `games/` directory failed at the *end*
     // of a played game, which is the one moment at which failing costs something. The
     // directory is created, and `prepare` proves the path writable before a card is dealt.
     let root = std::env::temp_dir().join(format!("duel52-mkdir-{}", std::process::id()));
@@ -302,7 +302,7 @@ fn phase4_the_recorded_opponent_spec_is_one_the_agent_parser_accepts() {
         AgentSpec::Random,
         AgentSpec::Ismcts { iterations: 800 },
         AgentSpec::NetMcts {
-            checkpoint: "models/duel52-split-gen016.d52nn".to_string(),
+            checkpoint: "runs/third/checkpoints/gen016.d52nn".to_string(),
             sims: 4096,
         },
     ] {

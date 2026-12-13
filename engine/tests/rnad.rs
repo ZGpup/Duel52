@@ -30,10 +30,10 @@ fn header_fields(bytes: &[u8]) -> Vec<(String, String)> {
 ///
 /// The payload must be byte-identical, and no key this work added (`value_head`) may appear
 /// in the rewrite of an AlphaZero checkpoint. Older checkpoints legitimately gain the keys
-/// that postdate them — `arch` (gen016/022/031 predate it) and `rules_name`/`rules_hash` —
+/// that postdate them — `arch` (the flat `split-az-*` checkpoints predate it) and `rules_name`/`rules_hash` —
 /// and that was already true before R-NaD; nothing else may change.
 ///
-/// A checkpoint stamped with a non-canonical ruleset (`traps-32c-24h-gen063` is the first) is
+/// A checkpoint stamped with a non-canonical ruleset (`traps-az-32c24h` is the first) is
 /// rewritten under **that** ruleset, the file in `configs/rules/` whose `rules_name` it is, because
 /// `to_bytes` stamps whatever config it is handed. Rewriting it under the canonical config
 /// would correctly change its stamp and prove nothing about R-NaD.
@@ -48,7 +48,7 @@ fn rnad_every_shipped_checkpoint_loads_and_rewrites_unchanged() {
         .filter(|p| p.extension().is_some_and(|x| x == "d52nn"))
         .collect();
     files.sort();
-    assert!(files.len() >= 6, "expected the six shipped checkpoints, found {}", files.len());
+    assert!(files.len() >= 7, "expected the seven shipped checkpoints, found {}", files.len());
 
     for path in &files {
         let original = std::fs::read(path).unwrap();
@@ -72,11 +72,18 @@ fn rnad_every_shipped_checkpoint_loads_and_rewrites_unchanged() {
         config.encoding_slots = 21;
         let weights = Weights::load(path, &config)
             .unwrap_or_else(|e| panic!("a shipped checkpoint no longer loads: {e}"));
-        assert!(!weights.linear_value, "{} is an AlphaZero net", path.display());
+        // `base-rnad-3h` is shipped too, and R-NaD's value head is the linear one.
+        let rnad = header_fields(&original).iter().any(|(k, v)| k == "learner" && v == "rnad");
+        assert_eq!(weights.linear_value, rnad, "{}: value head does not match its learner", path.display());
 
         let rewritten = weights.to_bytes(&config);
         let (old_header, new_header) = (header_fields(&original), header_fields(&rewritten));
         for (key, value) in &old_header {
+            // `learner = rnad` is provenance the Python R-NaD loop writes; the engine neither
+            // reads nor writes it, so an engine rewrite drops it by design.
+            if key == "learner" {
+                continue;
+            }
             let now = new_header.iter().find(|(k, _)| k == key);
             assert_eq!(
                 now.map(|(_, v)| v),

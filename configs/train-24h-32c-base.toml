@@ -87,7 +87,7 @@ arch = "lane"
 # cost of a 128 x 3 game, against 192 x 6's 3.1x (the measured table is in
 # `train-24h-128c.toml`). At 32 cores 192 x 6 would buy ~21 generations of 24,000, which is
 # too few policy-improvement iterations for a from-scratch loop however much capacity it has —
-# `runs/sixth` needed 13 generations just to reach −133 Elo against gen031.
+# `runs/sixth` needed 13 generations just to reach −133 Elo against split-az-fifth.
 #
 # Depth before width, and it is why the six blocks survive the quartering while the width does
 # not: in the search path the input layer walks only the observation's ~205 non-zeros and the
@@ -177,7 +177,7 @@ grad_clip = 1.0
 #     was still falling — +0.055 on the reference column against +0.180 for the three
 #     generations after the boundary was moved.
 #   * **Too late merely leaves the tail un-annealed** — but F4.8 shows the tail is worth
-#     having: its `gen031@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
+#     having: its `split-az-fifth@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
 #     exactly when the rate dropped at generation 10, half way in. The first tier here lands
 #     at generation 21 of ~46, the same place.
 #
@@ -278,7 +278,7 @@ sims = 256
 
 # **Two rows, and that is forced rather than chosen.**
 #
-# ⚠️ `train-24h-32c.toml` carries two more — `gen031@64` and `gen032@64`, the progress chart —
+# ⚠️ `train-24h-32c.toml` carries two more — `split-az-fifth@64` and `split-az-seventh@64`, the progress chart —
 # and **they cannot be here.** Every shipped checkpoint was trained on the canonical rules, so
 # scoring this run against one is exactly the cross-ruleset comparison the engine refuses
 # wherever a human reads the number (`configs/rules/README.md`, "Provenance"). `random` and

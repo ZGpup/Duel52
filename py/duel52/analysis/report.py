@@ -279,7 +279,7 @@ caption, figcaption { caption-side: bottom; color: var(--text-muted); font-size:
 # * **A third click restores the document order.** Every table here is written in an order
 #   that carries information — the deck for a rank table, the lineage for a model one — so
 #   a sort that cannot be undone destroys something the reader came for.
-# * **A cell is not a number just because it starts with one.** `gen031@1000` would sort as
+# * **A cell is not a number just because it starts with one.** `split-az-fifth@1000` would sort as
 #   31. So only a right-aligned column is read numerically, which is exactly the distinction
 #   `Table.align` already draws, and a column that means something else entirely (`rank`)
 #   says so with `data-s`.

@@ -123,10 +123,10 @@ def test_the_phase4_configs_carry_the_scale_up(name):
     # The gate measures the weights at the budget they are trained for.
     assert config.gate.sims == config.selfplay.sims
     # Change 2: a panel of `random` and `greedy` alone was saturated by generation 19, so a
-    # shipped net is the third rung. *Which* one is the run's own business — `train-3h`
-    # measures against gen022, the incumbent it warm-starts from, because gen022 already
-    # beats gen016 and a gen016 column would re-measure a fight that is over.
-    assert any(opponent.startswith("netmcts:models/") for opponent in config.gate.reference)
+    # trained net is the third rung (in `models/` or, for split-az-third/fourth, `runs/`). *Which* one is the run's own business — `train-3h`
+    # measures against split-az-fourth, the incumbent it warm-starts from, because split-az-fourth already
+    # beats split-az-third and a split-az-third column would re-measure a fight that is over.
+    assert any(opponent.startswith("netmcts:") for opponent in config.gate.reference)
     # Changes 5 and 7.
     assert config.train.lr_schedule
     assert config.train.holdout_samples > 0
@@ -137,7 +137,7 @@ def test_the_phase4_configs_carry_the_scale_up(name):
     # §4.2a is Stage 0b's one experimental change, and it is the only config that carries it.
     assert config.train.lane_augment == (name == "train-3h")
     # The saturated-row trim is `train-big`'s alone. The other two are the record of runs
-    # that have already happened, and gen022 and gen031 were measured on a full panel.
+    # that have already happened, and split-az-fourth and split-az-fifth were measured on a full panel.
     assert (config.gate.reference_games_saturated > 0) == (name == "train-big")
 
 

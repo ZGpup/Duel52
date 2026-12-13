@@ -110,7 +110,7 @@ cargo test                               # 456 tests: rules, determinism, inform
 # Play. Every prompt names the rule it is applying, so a disagreement is easy to point at.
 ./target/release/duel52 play --seed 1                      # you are P0 vs a random bot
 ./target/release/duel52 play --encoding-slots 21 \
-    --opponent netmcts:models/duel52-32c-24h-best.d52nn@4096       # vs the strongest agent
+    --opponent netmcts:models/duel52-split-az-32c24h.d52nn@4096       # vs the strongest agent
 ./target/release/duel52 play --opponent ismcts:2000        # vs the strongest hand-written rung
 ./target/release/duel52 play --variant base --as p1        # rules-as-written, second player
 ./target/release/duel52 play --opponent human              # hotseat
@@ -125,7 +125,7 @@ cargo test                               # 456 tests: rules, determinism, inform
 # asks for the real rank first (`Sandbox::questions`). Anything new that reads a hidden rank
 # off the sandbox's state, rather than going through `determinize`, reads made-up cards.
 ./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
-    --agent netmcts:models/duel52-base-32c-24h-best.d52nn@8192
+    --agent netmcts:models/duel52-base-az-32c24h.d52nn@8192
 ./target/release/duel52 demo --seed 47                     # watch a random game, action by action
 
 # Ask the agent you are playing what it would do, before you decide. `--hint N` lists the N
@@ -141,18 +141,18 @@ cargo test                               # 456 tests: rules, determinism, inform
 # is flagged in `--record` and warned about in `replay`, because the "second opinion" column
 # there stops being evidence about the human once the answer was on screen while they chose.
 ./target/release/duel52 play --encoding-slots 21 --hint \
-    --opponent netmcts:models/duel52-split-lane-gen032.d52nn@4096
+    --opponent netmcts:models/duel52-split-az-seventh.d52nn@4096
 
 # Record what you played, then ask the net about it (PLAN.md §4.0). A game is
 # (config, seed, chosen indices), so a 153-node game is 918 bytes and replays exactly —
 # hidden information included. Only finished games are written. README.md's "Recording a game
 # and replaying it" reads the output; get the node / turn / round distinction straight first.
 ./target/release/duel52 play --encoding-slots 21 --seed 101 \
-    --record games/owner-vs-gen031.jsonl \
-    --opponent netmcts:models/duel52-split-lane-gen032.d52nn@4096
-./target/release/duel52 replay --record games/owner-vs-gen031.jsonl            # the index
-./target/release/duel52 replay --record games/owner-vs-gen031.jsonl --game 1   # walk it
-./target/release/duel52 replay --record games/owner-vs-gen031.jsonl --game 1 --node 34
+    --record games/owner-vs-split-az-fifth.jsonl \
+    --opponent netmcts:models/duel52-split-az-seventh.d52nn@4096
+./target/release/duel52 replay --record games/owner-vs-split-az-fifth.jsonl            # the index
+./target/release/duel52 replay --record games/owner-vs-split-az-fifth.jsonl --game 1   # walk it
+./target/release/duel52 replay --record games/owner-vs-split-az-fifth.jsonl --game 1 --node 34
 
 # Measure. `demo --seed N` replays exactly the game `stats` counted for seed N.
 ./target/release/duel52 stats --all --games 200000 --seed 1 --markdown
@@ -175,7 +175,7 @@ cargo test --test rules_mods                               # the named tests for
 
 # PLAN.md §4's card value table — what each card is worth, in win-probability points.
 ./target/release/duel52 card-value --encoding-slots 21 --games 400 \
-    --checkpoint models/duel52-split-lane-gen032.d52nn
+    --checkpoint models/duel52-split-az-seventh.d52nn
 # It varies the rank of a card **in hand**, not one face-up in a lane. That is the whole
 # design: face-up measures a constant power at full value, a one-shot as already SPENT, and
 # the 3 with its Trap structurally disabled — so the first version ranked power *kind* and
@@ -191,7 +191,7 @@ cargo test --test rules_mods                               # the named tests for
 # rank-agnostic and almost no ruleset moves a layout hash.
 .venv/bin/python -m duel52.train check --config configs/train-mod-3h.toml
 .venv/bin/python -m duel52.train run --config configs/train-mod-3h.toml \
-    --run-dir runs/mod-three-vengeance --init-from models/duel52-split-lane-gen032.d52nn
+    --run-dir runs/mod-three-vengeance --init-from models/duel52-split-az-seventh.d52nn
 
 # ⚠️ **Three rulesets DO move it** — `seven-shield`, `king-any-lane` and `two-choose`, which
 # claim the **encoder reserve** (`configs/rules/README.md`): a per-card status flag, a new kind of
@@ -203,23 +203,23 @@ cargo test --test rules_mods                               # the named tests for
 # carries a base-layout checkpoint across exactly — every trained weight keeps its meaning and
 # the added rows are zero — so a reserve ruleset is still a 3-hour warm start.
 .venv/bin/python -m duel52.nn widen \
-    --in models/duel52-split-lane-gen032.d52nn --out models/lane-gen032-wide.d52nn \
+    --in models/duel52-split-az-seventh.d52nn --out models/split-az-seventh-wide.d52nn \
     --rules-file configs/rules/seven-shield.toml --encoding-slots 21
 
 # Rating agents. Budgets are part of the agent name, so a result row names the agent that
 # produced it: random · greedy · flatmc:600 · pimc:32x1 · ismcts:800.
 #
-# ⚠️ THE HAND-WRITTEN LADDER IS RETIRED. gen031 beat ismcts:800, its top rung, 200-0, so a
+# ⚠️ THE HAND-WRITTEN LADDER IS RETIRED. split-az-fifth beat ismcts:800, its top rung, 200-0, so a
 # fit that includes those rungs is an extrapolation off a handful of losses. The live scale is
-# the three trained agents with gen016 pinned at 0 (FINDINGS.md, "The scale"). `--anchor` is
+# the three trained agents with split-az-third pinned at 0 (FINDINGS.md, "The scale"). `--anchor` is
 # what pins it, and it errors rather than falling back if the name is not in --agents, because
 # the old silent fallback was "whichever agent you listed first".
 ./target/release/duel52 ladder --games 400 --seed 1 --variant split \
     --encoding-slots 21 --stalemate-value 0.0 \
-    --anchor netmcts:models/duel52-split-gen016.d52nn@256 \
-    --agents netmcts:models/duel52-split-gen016.d52nn@256,\
-netmcts:models/duel52-split-gen022.d52nn@256,netmcts:models/duel52-split-gen031.d52nn@256,\
-netmcts:models/duel52-split-lane-gen032.d52nn@256
+    --anchor netmcts:runs/third/checkpoints/gen016.d52nn@256 \
+    --agents netmcts:runs/third/checkpoints/gen016.d52nn@256,\
+netmcts:runs/fourth/checkpoints/gen006.d52nn@256,netmcts:models/duel52-split-az-fifth.d52nn@256,\
+netmcts:models/duel52-split-az-seventh.d52nn@256
 # ~25 min for four agents (six pairings). Drop --markdown for the per-pairing detail.
 # ⚠️ Do NOT add --eval-batch here: batching a match is a 7% regression (FINDINGS.md F4.8).
 ./target/release/duel52 match --a ismcts:800 --b pimc:32x1 --games 400
@@ -227,7 +227,7 @@ netmcts:models/duel52-split-lane-gen032.d52nn@256
 # the batch is across games, so the score is identical and only arrives sooner. A gate splits
 # its games between two checkpoints, so it reaches about half self-play's batch.
 ./target/release/duel52 probe --games 400 --markdown --seed 1 --encoding-slots 21 \
-    --agents netmcts:models/duel52-split-gen031.d52nn@256,random
+    --agents netmcts:models/duel52-split-az-fifth.d52nn@256,random
 # probe is self-play instrumentation and it is where FINDINGS.md's strong-play tables come
 # from. Keep `random` in the roster: lane and attack concentration have no absolute scale, so
 # a number like 0.907 is meaningless without uniform play's 0.777 in the same table.
@@ -241,8 +241,8 @@ netmcts:models/duel52-split-lane-gen032.d52nn@256
 # The point is that a new question costs a function in py/duel52/analysis/metrics.py and a
 # re-render, never another run of the games — which at a thousand simulations is hours.
 .venv/bin/python -m duel52.analysis \
-    --agents netmcts:models/duel52-split-gen031.d52nn@1000,\
-netmcts:models/duel52-split-lane-gen032.d52nn@1000 \
+    --agents netmcts:models/duel52-split-az-fifth.d52nn@1000,\
+netmcts:models/duel52-split-az-seventh.d52nn@1000 \
     --games 2000 --chunk 250 --encoding-slots 21 --eval-batch 32
 .venv/bin/python -m duel52.analysis            # render what is on disk, play nothing
 ./target/release/duel52 analyze --agents random --games 20000   # the extractor on its own
@@ -255,9 +255,9 @@ netmcts:models/duel52-split-lane-gen032.d52nn@1000 \
 # than alphabetical. Pair it with `--render-only` to re-render without playing anything —
 # without that flag, naming agents starts an extraction.
 .venv/bin/python -m duel52.analysis --dataset split-64 --render-only \
-    --agents netmcts:models/duel52-split-gen031.d52nn@64,\
-netmcts:models/duel52-split-lane-gen032.d52nn@64,\
-netmcts:models/duel52-32c-24h-best.d52nn@64
+    --agents netmcts:models/duel52-split-az-fifth.d52nn@64,\
+netmcts:models/duel52-split-az-seventh.d52nn@64,\
+netmcts:models/duel52-split-az-32c24h.d52nn@64
 # A rules experiment's **control column**: the checkpoint it warm-started from, playing the
 # new rules beside the fine-tuned agent, to separate "learned the mod" from "got stronger".
 # `analyze` refuses a checkpoint trained on other rules; `--allow-cross-ruleset` makes that a
@@ -266,7 +266,7 @@ netmcts:models/duel52-32c-24h-best.d52nn@64
 # (configs/rules/README.md, "Provenance").
 .venv/bin/python -m duel52.analysis \
     --config configs/rules/two-blast-four-bomb.toml --dataset two-blast-four-bomb-256 \
-    --agents netmcts:models/duel52-split-lane-gen032.d52nn@256,\
+    --agents netmcts:models/duel52-split-az-seventh.d52nn@256,\
 netmcts:runs/mod-traps/checkpoints/gen019.d52nn@256 \
     --games 2000 --chunk 250 --encoding-slots 21 --eval-batch 32 --allow-cross-ruleset
 # ⚠️ Name the generation, not `best.d52nn`, even when they are the same bytes (here they
@@ -289,11 +289,11 @@ netmcts:runs/mod-traps/checkpoints/gen019.d52nn@256 \
 # ⚠️ **Unlike a gate, batching pays here.** Self-play holds ONE checkpoint, so both seats
 # wait on the same evaluator and `--eval-batch` is not halved the way FINDINGS.md F4.8's
 # gate is. Measured on the 8-core laptop at 1000 sims, uncapped, 250-game chunks at
-# `--eval-batch 32`: **lane-gen032 0.15 games/sec, gen031 0.38** — the lane trunk runs once
+# `--eval-batch 32`: **split-az-seventh 0.15 games/sec, split-az-fifth 0.38** — the lane trunk runs once
 # per lane and nothing here is playout-capped, which is the whole of the 2.5x between them.
 # ⚠️ **Size the chunk so the batch is not clamped.** `nn::batch_slots` spreads a worker's
 # games over the fewest whole waves, so a chunk of 64 over 8 threads gets 8 in flight and a
-# chunk of 250 gets 31. The same lane-gen032 measured 0.09 games/sec at the former and 0.15
+# chunk of 250 gets 31. The same split-az-seventh measured 0.09 games/sec at the former and 0.15
 # at the latter — a 1.7x difference that is entirely chunk size, not the agent.
 # ⚠️ **Sample size is set by two tables and not by the rest.** Per-card and per-turn numbers
 # get ~40 observations a game and are tight at 2,000. The per-rank *win rates* get ~0.46
@@ -338,28 +338,28 @@ netmcts:runs/mod-traps/checkpoints/gen019.d52nn@256 \
 # configs are the record of runs measured on a full panel.
 .venv/bin/python -m duel52.train check --config configs/train-2h.toml
 .venv/bin/python -m duel52.train run   --config configs/train-2h.toml --run-dir runs/fourth \
-    --init-from models/duel52-split-gen016.d52nn                  # 2 h on the laptop
+    --init-from runs/third/checkpoints/gen016.d52nn                  # 2 h on the laptop
 ./target/release/duel52 match --a netmcts:runs/fourth/checkpoints/best.d52nn@256 \
-    --b netmcts:models/duel52-split-gen022.d52nn@256 --games 400 --encoding-slots 21
-# gen022 IS runs/fourth's generation 6, shipped. gen016 is the agent before it, kept as the
+    --b netmcts:runs/fourth/checkpoints/gen006.d52nn@256 --games 400 --encoding-slots 21
+# split-az-fourth IS runs/fourth's generation 6, shipped. split-az-third is the agent before it, kept as the
 # frozen reference every Phase 4 number is measured against — not a second thing to play.
 
 # Phase 4 Stage 0b (PLAN.md §4.2a) — three hours, one experimental change: six exact lane
-# relabellings of every training sample. Warm-starts from gen022, which pins the trunk.
-# DONE 2026-09-05: FINDINGS.md F4.5, shipped as gen031 — the default until lane-gen032.
+# relabellings of every training sample. Warm-starts from split-az-fourth, which pins the trunk.
+# DONE 2026-09-05: FINDINGS.md F4.5, shipped as split-az-fifth — the default until split-az-seventh.
 .venv/bin/python -m duel52.train check --config configs/train-3h.toml
 .venv/bin/python -m duel52.train run   --config configs/train-3h.toml --run-dir runs/fifth \
-    --init-from models/duel52-split-gen022.d52nn
+    --init-from runs/fourth/checkpoints/gen006.d52nn
 # The mechanism check, two seconds and no opponent: does the policy treat the three lanes
 # alike? Run it on generation 1, not at the end. ⚠️ Read the *policy TV* row, not the argmax
-# agreement row — F4.5 found agreement still at 86/128 after one generation (gen022 is
+# agreement row — F4.5 found agreement still at 86/128 after one generation (split-az-fourth is
 # 82/128) while TV had already gone 0.152 → 0.113. Agreement is an argmax over near-ties and
 # breaks late; TV is continuous and moves first. FINDINGS.md F4.3, F4.5.
 .venv/bin/python -m duel52.lanes --checkpoint runs/fifth/checkpoints/gen001.d52nn
-./target/release/duel52 match --a netmcts:models/duel52-split-gen031.d52nn@256 \
-    --b netmcts:models/duel52-split-gen022.d52nn@256 --games 400 --encoding-slots 21
-# gen031 IS runs/fifth's generation 9, shipped. It ended the flat lineage and is now the
-# agent lane-gen032 is measured against, in the role gen016 played for it.
+./target/release/duel52 match --a netmcts:models/duel52-split-az-fifth.d52nn@256 \
+    --b netmcts:runs/fourth/checkpoints/gen006.d52nn@256 --games 400 --encoding-slots 21
+# split-az-fifth IS runs/fifth's generation 9, shipped. It ended the flat lineage and is now the
+# agent split-az-seventh is measured against, in the role split-az-third played for it.
 
 # Phase 4 Stage 1 (PLAN.md §4.2b, §4.2c) — three hours, from scratch, two changes:
 # the lane-equivariant network and playout cap randomisation. NOT a warm start, and it
@@ -369,7 +369,7 @@ netmcts:runs/mod-traps/checkpoints/gen019.d52nn@256 \
 .venv/bin/python -m duel52.train run   --config configs/train-3h-new.toml --run-dir runs/sixth
 # The mechanism check, and on this architecture it is pass/fail rather than a trend: every
 # row must read **exactly** 0.000 / 128 of 128, because no parameter is indexed by a lane.
-# Contrast gen022 (TV 0.152, 82/128) and gen031 (0.039, 114/128), which is as close as six-
+# Contrast split-az-fourth (TV 0.152, 82/128) and split-az-fifth (0.039, 114/128), which is as close as six-
 # fold augmentation could get. A non-zero row means the equivariance is broken.
 .venv/bin/python -m duel52.lanes --checkpoint runs/sixth/checkpoints/gen001.d52nn
 # Build a lane checkpoint by hand:
@@ -458,7 +458,7 @@ layout hashes but nothing read them back until this change. `Shard::read` now co
 and refuses a mismatch (`phase3_a_shard_from_a_different_action_layout_is_refused`).
 
 ⚠️ **There are two architectures now, and depth costs far more than the parameter count
-suggests.** `arch = "mlp"` is `DESIGN.md` §5's flat trunk — gen016, gen022 and gen031 are all
+suggests.** `arch = "mlp"` is `DESIGN.md` §5's flat trunk — split-az-third, split-az-fourth and split-az-fifth are all
 this — and `arch = "lane"` is the lane-equivariant network (`PLAN.md` §4.2b), whose trunk runs
 **once per lane** with shared weights. So `lane 128×3` is nine block-evaluations against a flat
 `128×3`'s three.
@@ -470,9 +470,9 @@ walks only the observation's ~205 non-zeros (`FINDINGS.md` F3.3) and the policy 
 to the ~21 legal logits. The trunk is what self-play pays for. Measured, 40 games at 256 sims
 on the 8-core laptop:
 
-| network | games/sec | vs gen031 |
+| network | games/sec | vs split-az-fifth |
 |---|---:|---:|
-| flat `128×3` (gen031), no PCR | 2.0 | 1.00× |
+| flat `128×3` (split-az-fifth), no PCR | 2.0 | 1.00× |
 | lane `128×3` + PCR | 2.0 | 1.00× |
 | lane `128×4` + PCR | 1.7 | 0.85× |
 | lane `128×6` + PCR | 1.2 | 0.60× |
@@ -562,14 +562,14 @@ Configs live in `configs/`: `split.toml` (the default), `base.toml`, `mirrored.t
 are *training*
 configs rather than game configs — they carry the loop's knobs and set `encoding_slots = 21`,
 which every command in that run must agree on. `train-fast` is Phase 3's shakedown and produced
-gen016; `train-2h` is Phase 4 on a laptop and **warm-starts from gen016**, which is why its
-trunk is pinned to `128 × 3`; `train-3h` is Stage 0b, warm-starts from **gen022**, is the only
-config with `lane_augment = true` — its one experimental change — and produced gen031, the
+split-az-third; `train-2h` is Phase 4 on a laptop and **warm-starts from split-az-third**, which is why its
+trunk is pinned to `128 × 3`; `train-3h` is Stage 0b, warm-starts from **split-az-fourth**, is the only
+config with `lane_augment = true` — its one experimental change — and produced split-az-fifth, the
 current default; `train-3h-new` is Stage 1, the first config with `arch = "lane"` and playout cap
 randomisation, and the only one that starts **from scratch** on a laptop — it produced
-`runs/sixth`, which was never shipped because it lost to gen031 0.3175.
+`runs/sixth`, which was never shipped because it lost to split-az-fifth 0.3175.
 
-`train-7h` is Stage 2 and produced **lane-gen032**, the default until the rented-core run. It warm-starts from
+`train-7h` is Stage 2 and produced **split-az-seventh**, the default until the rented-core run. It warm-starts from
 `runs/sixth` and is `train-3h-new` re-sized around batched evaluation (`FINDINGS.md` F4.7):
 4,000 games a generation rather than 1,400, because at 1,400 the now-faster self-play would
 have left the gate as the majority of the clock. ⚠️ It is also the first config with
@@ -579,7 +579,7 @@ panel row (`FINDINGS.md` F4.8).
 
 `train-24h-32c`, `train-24h-64c` and `train-24h-128c` are `PLAN.md` item 7 at three core
 counts, and **`train-24h-32c` is the one that has actually been run** — 24 hours on 32 rented
-cores, from a random init, producing `32c-24h-best` and `32c-24h-gen039`. Read
+cores, from a random init, producing `split-az-32c24h` and `split-az-32c24h-gen039`. Read
 `train-24h-128c.toml` first whichever you reach for: it carries the derivation — the measured
 cost table, the `K` argument, the Stage 1 recipe and the `TILE` warning — and the other two
 document only what moved. ⚠️ `train-24h-32c` is the sizing where **the gate genuinely fights
@@ -596,31 +596,36 @@ are 3.0 epochs over a single random-init shard at generation 1), and a wider
 five false refusals). `RENTING.md` is how to get the box. `PLAN.md` §4.5 is the order to run
 them in.
 
-**The six shipped checkpoints are three roots, not a menu.** `--init-from` matches tensors by
-name *and* shape, so it refuses across all three and each began from a random init:
+**A model's name is `duel52-<rules>-<learner>-<run>`**: `split` / `base` / `traps`, then `az`
+(the AlphaZero loop) or `rnad`, then the run — its `runs/` directory for a laptop run (`fifth`,
+`seventh`), the box and clock for a rented one (`32c24h`). `models/` holds each run's best; a
+`-genNNN` suffix marks a second file from the same run. `split-az-third` and `split-az-fourth`
+are not shipped: they are `runs/third/checkpoints/gen016.d52nn` and
+`runs/fourth/checkpoints/gen006.d52nn`.
+
+**The split-deck AlphaZero checkpoints are three roots, not a menu.** `--init-from` matches
+tensors by name *and* shape, so it refuses across all three and each began from a random init:
 
 | root | trunk | what it is |
 |---|---|---|
-| `gen016 → gen022 → gen031` | flat `128 × 3` | each warm-started from the one before: +81, then +82, for +189 end to end (`FINDINGS.md` F4.1, F4.5) |
-| `lane-gen032` | lane `128 × 3` | shares no tensor *name* with the flat trunk. From `runs/sixth` (unshipped). Beats gen031 by **+167 Elo**, 0.7238 ± 0.044 over 400 games (F4.8) |
-| `32c-24h-best`, `32c-24h-gen039` | lane `128 × 6` | same names, wrong *shape*. 24 h on 32 rented cores from noise. Beats lane-gen032 by **+190 Elo**, 0.7488 ± 0.042 over 400 games |
+| `split-az-third → split-az-fourth → split-az-fifth` | flat `128 × 3` | each warm-started from the one before: +81, then +82, for +189 end to end (`FINDINGS.md` F4.1, F4.5) |
+| `split-az-seventh` | lane `128 × 3` | shares no tensor *name* with the flat trunk. From `runs/sixth` (unshipped). Beats split-az-fifth by **+167 Elo**, 0.7238 ± 0.044 over 400 games (F4.8) |
+| `split-az-32c24h`, `split-az-32c24h-gen039` | lane `128 × 6` | same names, wrong *shape*. 24 h on 32 rented cores from noise. Beats split-az-seventh by **+190 Elo**, 0.7488 ± 0.042 over 400 games |
 
-A seventh file, **`traps-32c-24h-gen063`**, is not one of these roots. It plays another game:
+Three more files play other games, so they are not on this scale. **`traps-az-32c24h`** is
 `train-24h-32c-mod-traps`, the `two-blast-four-bomb` ruleset, 63 generations from noise. It has
-the same trunk as `32c-24h-best` and carries a rules stamp, so it is refused under canonical
-rules except by `analyze` / `card-value --allow-cross-ruleset`. `models/README.md` has its
-provenance. `train-24h-32c-base` is the same recipe on the shared-deck `configs/rules/base.toml`,
-at `encoding_slots = 21`, and produced the eighth file, **`base-32c-24h-best`**. `run-plans/`
-holds the dated plans for runs on a friend's slurm cluster.
+the same trunk as `split-az-32c24h` and carries a rules stamp, so it is refused under canonical
+rules except by `analyze` / `card-value --allow-cross-ruleset`. **`base-az-32c24h`** is the same
+recipe on the shared-deck `configs/rules/base.toml`, at `encoding_slots = 21`. **`base-rnad-3h`**
+is R-NaD on the same rules and trunk (`configs/rnad-3h-base.toml`), 3.5 hours on the laptop, and
+plays as `netsample:`; `base-az-32c24h` beats it 0.97 policy against policy and 0.92 with both
+searching at 256. `models/README.md` has the provenance of every file. `run-plans/` holds the
+dated plans for runs on a friend's slurm cluster.
 
-The numbering `016 → 022 → 031 → 032` is for readability and **not** because each is one step
-past the last. `32c-24h-*` is named for the box instead, because it is the first checkpoint
-here a laptop did not make.
-
-**Play `32c-24h-best`.** The others are kept because every Phase 3 finding is measured on
-gen016 and every Phase 4 number against it, gen031 is the agent `lane-gen032` had to beat, and
-`lane-gen032` is the agent `32c-24h-best` had to beat. All six still load — no layout hash has
-moved since gen016.
+**Play `split-az-32c24h`.** The other split-deck files are kept because split-az-fifth is the
+agent `split-az-seventh` had to beat, and `split-az-seventh` is the agent `split-az-32c24h` had
+to beat. Every Phase 3 finding is measured on split-az-third and every Phase 4 number against
+it. All seven files in `models/` still load — no layout hash has moved since split-az-third.
 
 ⚠️ **`best` is not `gen039`** — different SHA-256, so the best-ever checkpoint predates the
 run's last generation, which is the ordinary case and why both ship. ⚠️ **The +190 does not
@@ -805,8 +810,9 @@ Three structural points that are easy to undo by accident:
   every warm-started run is legitimately cross-ruleset. The same reason is why the loop passes
   `match --warm-start-gate` to a warm-started run's gate and panel: the incumbent is the copied
   checkpoint until a candidate replaces it, and without the flag every modded warm start died
-  scoring its baseline. ⚠️ **None of the six checkpoints in `models/` carries a rules stamp**, so
-  they are refused under a modded ruleset and accepted with a warning under canonical.
+  scoring its baseline. ⚠️ **The four `split-az-*` checkpoints in `models/` carry no rules stamp**,
+  so they are refused under a modded ruleset and accepted with a warning under canonical. The
+  `traps-` and `base-` files are stamped.
   `configs/rules/README.md`, "Provenance".
 
 - **There are exactly two encoder layouts, and which one a ruleset gets is derived from its
@@ -815,7 +821,7 @@ Three structural points that are easy to undo by accident:
   `phase_onehot` positions, or the `CHOOSE_LANE` / `CHOOSE_OPTION` policy blocks. Everything
   the reserve adds keys off that one predicate, so:
   - **the canonical layout is byte-identical to the pre-reserve build** — `obs b1355a841a1fdc4a`
-    at 21 slots, the value in all six checkpoint headers in `models/`, so nothing that exists
+    at 21 slots, the value in every checkpoint header in `models/`, so nothing that exists
     today stops working;
   - **every reserve ruleset shares one extended layout**, so the break is paid once however
     many arrive (4290 → 5303, 2194 → 2204 at 21 slots).

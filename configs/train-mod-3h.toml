@@ -3,7 +3,7 @@
 #   .venv/bin/python -m duel52.train check --config configs/train-mod-3h.toml
 #   .venv/bin/python -m duel52.train run --config configs/train-mod-3h.toml \
 #       --run-dir runs/mod-three-vengeance \
-#       --init-from models/duel52-split-lane-gen032.d52nn
+#       --init-from models/duel52-split-az-seventh.d52nn
 #
 # **This is the config that proves the whole exercise was worth doing**, and the line that
 # does it is `rules_file` in `[game]`. Nothing else here is new: the trunk, the search budget
@@ -21,7 +21,7 @@
 #   canonical-2026-09  rules 8a9767ea88977b84  obs_dim 4290  obs b1355a841a1fdc4a
 #   three-vengeance-1  rules 176f07f41c541e6a  obs_dim 4290  obs b1355a841a1fdc4a
 #
-# The ruleset differs; the layout does not. So `lane-gen032` loads, and this run starts from
+# The ruleset differs; the layout does not. So `split-az-seventh` loads, and this run starts from
 # an agent that already plays well rather than from noise. `MODULAR_RULES.md` §1b calls this
 # the single most valuable property the project has, and it was nobody's design — it is an
 # accident of having encoded ranks and not powers.
@@ -49,7 +49,7 @@
 #            --config configs/rules/three-vengeance-1.toml \
 #            --checkpoint runs/mod-three-vengeance/checkpoints/best.d52nn
 #
-#      against the canonical baseline measured 2026-09-09 on lane-gen032, where the 3 sits at
+#      against the canonical baseline measured 2026-09-09 on split-az-seventh, where the 3 sits at
 #      **+0.27 ± 0.08** points, sixth of thirteen. If vengeance is worth having, the 3 moves
 #      up; if it moves a lot, it is worth having *too much*. Read the control line first.
 #
@@ -75,7 +75,7 @@ stalemate_value = 0.0             # FINDINGS.md F3.6
 
 [net]
 # Pinned by the warm start, not chosen: `--init-from` refuses a checkpoint whose trunk
-# disagrees with these, and lane-gen032 is lane 128 x 3.
+# disagrees with these, and split-az-seventh is lane 128 x 3.
 arch = "lane"
 width = 128
 blocks = 3

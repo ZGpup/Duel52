@@ -6,13 +6,13 @@
 #       --run-dir runs/sixth
 #
 # **There is no `--init-from`, and there cannot be.** `train-fast`, `train-2h` and `train-3h`
-# were one lineage — gen016 → gen022 → gen031, each warm-started from the one before. This
+# were one lineage — split-az-third → split-az-fourth → split-az-fifth, each warm-started from the one before. This
 # run starts from a random init because `[net] arch = "lane"` shares no tensor name with the
 # flat network every shipped checkpoint is, so there is nothing to carry over. `_warm_start`
 # refuses the combination by name rather than letting the shapes look compatible.
 #
 # ⚠️ **Read this before judging the result.** From scratch in three hours on eight cores does
-# not produce an agent that beats gen031, and nothing here is trying to. `runs/third` — also
+# not produce an agent that beats split-az-fifth, and nothing here is trying to. `runs/third` — also
 # from scratch — needed seven generations to reach 0.95 against *greedy*, and this run gets
 # roughly nine. What it is for is deciding whether the two changes work and scale, so that
 # `configs/train-big.toml` is worth 24 hours of a rented box. The things to read are, in
@@ -31,7 +31,7 @@
 #      for the first several generations, which is exactly why `reference_games_saturated`
 #      below is keyed to the high-water mark rather than to those opponents' names.
 #
-# And one number that is **not** evidence of anything: the gen031 column. A from-scratch net
+# And one number that is **not** evidence of anything: the split-az-fifth column. A from-scratch net
 # does not reach it in three hours and is not meant to.
 #
 # The two changes are deliberately taken together, which breaks this project's usual
@@ -68,31 +68,31 @@ arch = "lane"
 
 # ⚠️ **`blocks = 3` IS the expansion, and this is the one number here that was measured
 # rather than chosen.** The equivariant trunk runs once per lane, so 3 blocks is **nine**
-# block-evaluations against gen031's three — in cost it is the deeper network by a wide
+# block-evaluations against split-az-fifth's three — in cost it is the deeper network by a wide
 # margin, even though the parameter count falls.
 #
 # Parameters are not the constraint; the forward pass is. The tempting reasoning — "the input
-# projection is 58% of gen031's parameters and it does not grow, so depth is cheap" — is
+# projection is 58% of split-az-fifth's parameters and it does not grow, so depth is cheap" — is
 # **wrong**, because in the search path the input layer walks only the observation's ~205
 # non-zeros (FINDINGS.md F3.3) and the policy head is masked to the ~21 legal logits. Both of
 # the big matrices are nearly free, so the trunk is what self-play actually pays for.
 #
 # Measured on the machine this is for, 40 games at 256 sims, `selfplay` with PCR on:
 #
-#   flat 128x3 (gen031), no PCR     2.0 games/sec    1.00x   — the baseline to beat
+#   flat 128x3 (split-az-fifth), no PCR     2.0 games/sec    1.00x   — the baseline to beat
 #   lane 128x2 + PCR                3.5             1.75x
 #   lane 128x3 + PCR                2.0             1.00x   <- this config
 #   lane 128x4 + PCR                1.7             0.85x
 #   lane 128x6 + PCR                1.2             0.60x
 #   lane 128x6, no PCR              0.5             0.25x
 #
-# So `blocks = 3` with playout cap randomisation costs exactly what gen031's flat network
+# So `blocks = 3` with playout cap randomisation costs exactly what split-az-fifth's flat network
 # cost without it — the two changes pay for each other, which is why they are in the same
 # run. `blocks = 6` was the plan and it is affordable only where cores are: it belongs in
 # `configs/train-big.toml`, on the rented box, and this run is the evidence for whether that
 # is worth doing.
 #
-#   gen031, flat 128x3    ~950k params
+#   split-az-fifth, flat 128x3    ~950k params
 #   this,   lane 128x3    ~455k params    (~604k at blocks = 6, for reference)
 #
 # `python -m duel52.nn inspect` prints the real numbers for whatever is written.
@@ -180,7 +180,7 @@ lane_augment = false
 epochs_per_generation = 0.9
 steps_per_generation = 600
 
-# The rate that produced gen016, gen022 and gen031. Not moved: this run already changes two
+# The rate that produced split-az-third, split-az-fourth and split-az-fifth. Not moved: this run already changes two
 # things, and a from-scratch run is the wrong place to also re-tune the optimiser.
 lr = 2.0e-3
 weight_decay = 1.0e-4
@@ -233,17 +233,17 @@ min_decisive = 30
 sims = 256
 
 # **A from-scratch panel, so it is shaped like `train-big.toml`'s and not like
-# `train-3h.toml`'s.** gen031 is the progress chart; `random` and `greedy` are a real
+# `train-3h.toml`'s.** split-az-fifth is the progress chart; `random` and `greedy` are a real
 # measurement for the first several generations here rather than the formality they are in a
 # warm-started run — in `runs/third`, also from scratch, `greedy` read
 # 0.36 / 0.47 / 0.68 / 0.81 / 0.89 / 0.95 over its first seven.
 #
-# @64 rather than @256 for the gen031 row, following `train-big`: a from-scratch net spends
-# its whole first few generations far below gen031 at any budget, and @64 is ~40% cheaper.
+# @64 rather than @256 for the split-az-fifth row, following `train-big`: a from-scratch net spends
+# its whole first few generations far below split-az-fifth at any budget, and @64 is ~40% cheaper.
 # This row is **not** expected to reach 0.5 in three hours. It is the slope that matters.
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen031.d52nn@64"]
+reference = ["random", "greedy", "netmcts:models/duel52-split-az-fifth.d52nn@64"]
 # 100 rather than train-3h's 120: the panel runs at full simulations with no capping, on a
-# trunk that costs ~2.9x gen031's, so it is a bigger share of the generation than it has ever
+# trunk that costs ~2.9x split-az-fifth's, so it is a bigger share of the generation than it has ever
 # been. Together with the gate it is ~11 of a ~24-minute generation.
 reference_games = 100
 

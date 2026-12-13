@@ -4,7 +4,7 @@
 #   .venv/bin/python -m duel52.rnad bench --config configs/rnad-3h.toml --steps 5
 #   .venv/bin/python -m duel52.rnad run   --config configs/rnad-3h.toml --run-dir runs/rnad-3h
 #
-# Lane 128 x 3 from a random init — the trunk `lane-gen032` and `runs/sixth` use — on the
+# Lane 128 x 3 from a random init — the trunk `split-az-seventh` and `runs/sixth` use — on the
 # canonical split-deck rules, learning with the reference's R-NaD settings.
 #
 # **Where a step's time goes**, measured on the 8-core laptop (MPS, 256 games, 2026-09-13),

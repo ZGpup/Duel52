@@ -9,7 +9,7 @@
 # setting. The learner settings (η, Adam, NeuRD, V-trace, the learning rate, 256 games a step)
 # are all unchanged here. **Four things moved:**
 #
-#   1. `[net].blocks` — **6, not 3.** It is the `128 x 6` trunk of `32c-24h-best` and the
+#   1. `[net].blocks` — **6, not 3.** It is the `128 x 6` trunk of `split-az-32c24h` and the
 #      base-rules AlphaZero run, so an R-NaD agent and an AlphaZero agent can be compared at
 #      equal capacity. A 3-hour run could not afford it. 24 hours can. [ASSUMED]
 #   2. `entropy_schedule_size` / `target_network_avg` — re-sized to the steps 24 h buys. See

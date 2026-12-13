@@ -51,8 +51,8 @@ pub const CHECKPOINT_VERSION: u16 = 1;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ArchKind {
     /// `DESIGN.md` §5's flat residual MLP: one `obs_dim → width` projection, one
-    /// `width → action_dim` policy head, and no idea that lanes exist. gen016, gen022 and
-    /// gen031 are all this.
+    /// `width → action_dim` policy head, and no idea that lanes exist. split-az-third, split-az-fourth and
+    /// split-az-fifth are all this.
     ///
     /// The default, and deliberately so: a checkpoint written before this field existed has
     /// no `arch` line, and reading it as `Mlp` is what keeps the three shipped checkpoints
@@ -389,7 +389,7 @@ impl Weights {
         let _ = writeln!(s, "value_hidden={}", arch.value_hidden);
         // Appended after the original five, and read back as optional: a checkpoint written
         // before this field existed has no `arch` line and must still load as `mlp`. That is
-        // what keeps gen016, gen022 and gen031 playable — `CLAUDE.md`'s "all three still
+        // what keeps split-az-third, split-az-fourth and split-az-fifth playable — `CLAUDE.md`'s "all three still
         // load" is a promise, and a version bump would break it for no gain.
         let _ = writeln!(s, "arch={}", arch.kind.as_str());
         if arch.kind == ArchKind::Lane {

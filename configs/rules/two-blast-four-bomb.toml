@@ -17,7 +17,7 @@
 # Why these two cards
 #
 # They are the two weakest cards in the game. The card-value table (`MODULAR_RULES.md` §10,
-# lane-gen032, canonical rules) has them last and second-to-last in hand: the 4 at −3.83 and
+# split-az-seventh, canonical rules) has them last and second-to-last in hand: the 4 at −3.83 and
 # the 2 at −2.99 win-probability points. So this is both a test of the trap idea and a way
 # to give the bottom two cards a job.
 #
@@ -40,7 +40,7 @@
 # afterwards the card is gone or face-up. `MODULAR_RULES.md` §3a has the argument.
 #
 # Tier 2 (`MODULAR_RULES.md` §2): named power variants, no layout change, so a run
-# warm-starts from lane-gen032. `configs/train-mod-traps-3h.toml` is that run.
+# warm-starts from split-az-seventh. `configs/train-mod-traps-3h.toml` is that run.
 #
 # ⚠️ `two_power` is inert here, as under `two-choose.toml`. The 2 no longer puts a card
 # anywhere.

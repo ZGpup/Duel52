@@ -68,7 +68,7 @@ HEADER_KEYS = (
 
 #: Keys added by ``PLAN.md`` §4.2b, written after ``value_hidden`` and read back as optional.
 #:
-#: ⚠️ Optional is the whole point. gen016, gen022 and gen031 were written before ``arch``
+#: ⚠️ Optional is the whole point. split-az-third, split-az-fourth and split-az-fifth were written before ``arch``
 #: existed, and ``CLAUDE.md``'s "all three still load" is a promise. A missing ``arch`` means
 #: ``mlp``; ``lanes``/``lane_obs``/``lane_action`` appear only for ``lane``. Bumping
 #: ``CHECKPOINT_VERSION`` would have been the obvious move and would have retired three

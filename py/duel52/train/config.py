@@ -197,7 +197,7 @@ class TrainSettings:
     #: so this is an **exact** relabelling, not a noise transform: same value, same optimal
     #: policy, legal actions carried across by the same permutation. It costs nothing in
     #: compute or RAM (an index remap on two short arrays at batch-draw time) and it is the
-    #: fix for ``FINDINGS.md`` F4.3, where gen022 spends real capacity on an arbitrary
+    #: fix for ``FINDINGS.md`` F4.3, where split-az-fourth spends real capacity on an arbitrary
     #: preference for lane 3.
     #:
     #: Off by default, so every earlier run reproduces unchanged. The tables come from the

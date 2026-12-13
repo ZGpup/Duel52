@@ -1,5 +1,5 @@
 # PLAN.md item 8 — R-NaD on the **base (shared-deck) rules**, 3.5 hours on the 12-core M6
-# laptop, to compare against `models/duel52-base-32c-24h-best.d52nn` (AlphaZero, 24 h on 32 cores).
+# laptop, to compare against `models/duel52-base-az-32c24h.d52nn` (AlphaZero, 24 h on 32 cores).
 #
 #   caffeinate -i .venv/bin/python -m duel52.rnad run --config configs/rnad-3h-base.toml \
 #       --run-dir runs/rnad-3h-base          # add --resume to continue after a stop
@@ -8,7 +8,7 @@
 # schedule argument; what moved here, and why:
 #
 #   1. `rules_file = "configs/rules/base.toml"` at `encoding_slots = 21`: the same game and the
-#      same rules stamp (`base-2026-09/8e5b455c61d08e5d`) as `base-32c-24h-best`, so the two
+#      same rules stamp (`base-2026-09/8e5b455c61d08e5d`) as `base-az-32c24h`, so the two
 #      checkpoints play each other and share an analysis document.
 #   2. **Lane `128 × 6`, not `128 × 3`** — the AlphaZero agent's trunk. Under R-NaD depth is
 #      nearly free, unlike AlphaZero self-play: learning is ~75% of a step and is dominated by
@@ -22,7 +22,7 @@
 #   3. The schedule: `entropy_schedule_size = [600]` gives ~10 regularisation updates, and
 #      `target_network_avg` moves with it to keep τ·size = 10 (`rnad-3h.toml` explains why
 #      the two must move together).
-#   4. A third evaluation opponent, `netpolicy:` on `base-32c-24h-best`: AlphaZero's raw
+#   4. A third evaluation opponent, `netpolicy:` on `base-az-32c24h`: AlphaZero's raw
 #      policy, no search. A running yardstick that costs under a second per evaluation.
 #   5. `seed`, a block of its own (see `[run]`).
 
@@ -64,5 +64,5 @@ log_every = 10
 # Half the schedule size, so every other evaluation lands right after a regularisation update.
 eval_every = 300
 eval_games = 1000
-eval_opponents = ["random", "greedy", "netpolicy:models/duel52-base-32c-24h-best.d52nn"]
+eval_opponents = ["random", "greedy", "netpolicy:models/duel52-base-az-32c24h.d52nn"]
 save_every_secs = 300.0

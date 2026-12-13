@@ -258,7 +258,7 @@ EXAMPLES
   duel52 play --seed 1                     play the default variant as first player
   duel52 play --opponent ismcts:2000       play against a stronger search
   duel52 play --encoding-slots 21 --hint \\
-    --opponent netmcts:models/duel52-split-gen031.d52nn@256
+    --opponent netmcts:models/duel52-split-az-fifth.d52nn@256
                                            decide, then read what it would have played
   duel52 stats --all --games 5000
   duel52 ladder --games 600 --markdown     the Phase 2 Elo table
@@ -2250,7 +2250,7 @@ impl Advisor {
                 return Err(format!(
                     "--hint needs a net to advise with, and `{}` is not one. Either play \
                      against a checkpoint, or name the advisor yourself:\n  \
-                     --hint-agent netmcts:models/duel52-split-gen031.d52nn@256",
+                     --hint-agent netmcts:models/duel52-split-az-fifth.d52nn@256",
                     other.name()
                 ))
             }

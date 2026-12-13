@@ -100,7 +100,7 @@ class NetConfig:
     value_hidden: int = 256
     #: ``"mlp"`` for ``DESIGN.md`` §5's flat trunk, ``"lane"`` for the lane-equivariant one.
     #: Travels in the checkpoint header as ``arch``; a checkpoint written before the key
-    #: existed reads back as ``"mlp"``, which is what keeps gen016/022/031 loading.
+    #: existed reads back as ``"mlp"``, which is what keeps the flat ``split-az-*`` checkpoints loading.
     arch: str = "mlp"
     #: ``"tanh"`` — every AlphaZero checkpoint — or ``"linear"``, for R-NaD (``PLAN.md`` item
     #: 8), whose value targets are the regularised game's value and are not bounded to ±1.
