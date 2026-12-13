@@ -231,6 +231,29 @@ def test_the_document_renders_in_both_forms(tmp_path):
     assert html.count("<table") >= len(sections)
 
 
+def test_a_dataset_intro_heads_both_forms_of_the_document(tmp_path):
+    """`analysis/<dataset>/INTRO.md` is hand-written prose placed above the generated tables,
+    in both forms and in the contents list; a dataset without one renders as before."""
+    corpora, ctx, sections = render(tmp_path)
+    assert "<section class=\"intro\">" not in report.html_report(corpora, sections, ctx)
+    (tmp_path / "split" / "INTRO.md").write_text(
+        "## Why these agents\n\nAlpha is *new* and **strong**; see `FINDINGS.md`.\n\n"
+        "### Settings\n\n| run | K |\n|---|---:|\n| alpha | 16 |\n\n"
+        "- **K** is the particle count,\n  per player.\n- depth is fixed.\n"
+    )
+    md = report.markdown(corpora, sections, ctx)
+    assert md.index("## Why these agents") < md.index("## Contents") < md.index("## Corpora")
+    assert "- [Why these agents](#why-these-agents)" in md
+    html = report.html_report(corpora, sections, ctx)
+    intro = html[html.index('<section class="intro">'):html.index("</section>")]
+    assert '<h2 id="why-these-agents">' in intro and "<h3>Settings</h3>" in intro
+    assert "<em>new</em>" in intro and "<strong>strong</strong>" in intro
+    assert "<td>alpha</td><td>16</td>" in intro
+    assert "<li><strong>K</strong> is the particle count, per player.</li>" in intro
+    assert "**" not in intro and "|" not in intro
+    assert '<a href="#why-these-agents">' in html
+
+
 def test_a_control_that_played_rules_it_was_not_trained_on_is_flagged(tmp_path):
     """`analyze --allow-cross-ruleset` shares the played rules hash, so the reader merges it
     like any other column — and nothing but `cross_ruleset` would tell a reader it is a

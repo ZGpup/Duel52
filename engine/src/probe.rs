@@ -659,47 +659,91 @@ impl MatchGame {
     }
 
     fn play(&mut self, action: Action) {
-        let acting = self.state.to_move;
-        let ply_before = self.state.ply;
-        let allowance_before = self.state.actions_remaining;
-        let costs = action.costs_an_action();
-
-        // Both of these name cards by slot, and slots compact on death — so the ids have to
-        // be read out while the board still matches the action.
-        let flipped = match action {
-            Action::Flip { lane, slot } => self
-                .state
-                .at(lane as usize, acting, slot as usize)
-                .map(|c| c.id),
-            _ => None,
-        };
-        let paired = match action {
-            Action::DeclarePair {
-                lane,
-                slot_a,
-                slot_b,
-            } => {
-                let a = self.state.at(lane as usize, acting, slot_a as usize).map(|c| c.id);
-                let b = self.state.at(lane as usize, acting, slot_b as usize).map(|c| c.id);
-                a.zip(b)
-            }
-            _ => None,
-        };
-        // A 10's attack lands on the `SplitTarget` that follows it, when it splits.
-        let damaging = matches!(action, Action::Attack { .. } | Action::SplitTarget { .. });
-
-        self.stats.note_action(&self.state, action);
-        self.state.apply_trusted(action);
-        self.stats.decisions += 1;
-        self.stats.note_state(&self.state);
-        self.stats
-            .note_turn_ends(acting, ply_before, allowance_before, costs, &self.state);
-        self.stats
-            .note_cards(ply_before, acting, flipped, damaging, &self.state);
-        if let Some((a, b)) = paired {
-            self.stats.note_paired([a, b]);
-        }
+        instrumented_apply(&mut self.state, &mut self.stats, action);
     }
+}
+
+/// Apply one action and record it in `stats` — the single place a game's statistics are
+/// taken, whether the action came from an agent ([`MatchGame`]) or from a recorded game
+/// ([`stats_from_moves`]). One implementation, so a corpus built from records cannot drift
+/// from one built live (`analysis_from_records_matches_live_extraction`).
+fn instrumented_apply(state: &mut GameState, stats: &mut GameStats, action: Action) {
+    let acting = state.to_move;
+    let ply_before = state.ply;
+    let allowance_before = state.actions_remaining;
+    let costs = action.costs_an_action();
+
+    // Both of these name cards by slot, and slots compact on death — so the ids have to
+    // be read out while the board still matches the action.
+    let flipped = match action {
+        Action::Flip { lane, slot } => state.at(lane as usize, acting, slot as usize).map(|c| c.id),
+        _ => None,
+    };
+    let paired = match action {
+        Action::DeclarePair {
+            lane,
+            slot_a,
+            slot_b,
+        } => {
+            let a = state.at(lane as usize, acting, slot_a as usize).map(|c| c.id);
+            let b = state.at(lane as usize, acting, slot_b as usize).map(|c| c.id);
+            a.zip(b)
+        }
+        _ => None,
+    };
+    // A 10's attack lands on the `SplitTarget` that follows it, when it splits.
+    let damaging = matches!(action, Action::Attack { .. } | Action::SplitTarget { .. });
+
+    stats.note_action(state, action);
+    state.apply_trusted(action);
+    stats.decisions += 1;
+    stats.note_state(state);
+    stats.note_turn_ends(acting, ply_before, allowance_before, costs, state);
+    stats.note_cards(ply_before, acting, flipped, damaging, state);
+    if let Some((a, b)) = paired {
+        stats.note_paired([a, b]);
+    }
+}
+
+/// The statistics of a game given as `(config, seed, moves)` — a [`crate::record`] game
+/// record's content. `moves` are indices into `legal_actions()`, one per decision node,
+/// forced nodes included.
+///
+/// This is how an agent that does not live in the engine (the Python ReBeL agent) gets the
+/// same analysis corpus as one that does: play in Python, record, replay here.
+pub fn stats_from_moves(
+    config: GameConfig,
+    seed: u64,
+    moves: &[usize],
+) -> Result<GameStats, String> {
+    let mut state = GameState::new(config, seed);
+    let mut stats = GameStats::new(&config, seed);
+    stats.note_setup(&state);
+    stats.note_state(&state);
+    for (node, &index) in moves.iter().enumerate() {
+        if state.outcome.is_over() {
+            return Err(format!(
+                "seed {seed}: the game ended at node {node} but the record has {} moves",
+                moves.len()
+            ));
+        }
+        let legal = state.legal_actions();
+        let action = *legal.get(index).ok_or_else(|| {
+            format!(
+                "seed {seed}: move {index} at node {node} is out of range ({} legal)",
+                legal.len()
+            )
+        })?;
+        instrumented_apply(&mut state, &mut stats, action);
+    }
+    if !state.outcome.is_over() {
+        return Err(format!(
+            "seed {seed}: the record's {} moves do not finish the game",
+            moves.len()
+        ));
+    }
+    stats.finish(&state);
+    Ok(stats)
 }
 
 /// Per-evaluator working buffers, so a driver holding two checkpoints does not allocate one

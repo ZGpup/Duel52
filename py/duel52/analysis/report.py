@@ -21,7 +21,7 @@ import html
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Sequence
+from typing import List, Optional, Sequence
 
 from .corpus import Corpus
 from .metrics import METRICS, Context, Figure, Note, Section, Table
@@ -81,8 +81,35 @@ def _md_table(table: Table) -> str:
     return text
 
 
+INTRO_FILE = "INTRO.md"
+
+
+def load_intro(ctx: Context) -> Optional[str]:
+    """``analysis/<dataset>/INTRO.md``, if the dataset has one: hand-written prose that says
+    what the comparison is *for*, placed at the top of both forms of the document.
+
+    It lives beside the corpora rather than in the generated files, so the documents stay
+    regenerated-never-edited and the explanation survives every render. Its Markdown is the
+    subset :func:`_intro_html` converts: ``##`` / ``###`` headings, paragraphs, ``-`` lists,
+    pipe tables, ``**bold**``, ``*italic*``, ```code``` and ``[links](url)``.
+    """
+    path = Path(ctx.root) / ctx.dataset / INTRO_FILE
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8").strip()
+    return text or None
+
+
+def _intro_headings(intro: Optional[str]) -> List[str]:
+    """The intro's ``##`` headings, for the contents list."""
+    if not intro:
+        return []
+    return [line[3:].strip() for line in intro.splitlines() if line.startswith("## ")]
+
+
 def markdown(corpora: List[Corpus], sections: List[Section], ctx: Context) -> str:
     meta = corpora[0].meta
+    intro = load_intro(ctx)
     lines = [
         f"# Duel 52 — self-play analysis: `{meta['variant']}`",
         "",
@@ -91,6 +118,11 @@ def markdown(corpora: List[Corpus], sections: List[Section], ctx: Context) -> st
         f"[`{ctx.dataset}.html`]({ctx.dataset}.html)",
         "",
     ]
+    if intro:
+        lines.append(intro)
+        lines.append("")
+        lines.append("---")
+        lines.append("")
     for key, value in _header_facts(corpora):
         lines.append(f"- **{key}** — {value}")
     lines.append("")
@@ -102,6 +134,8 @@ def markdown(corpora: List[Corpus], sections: List[Section], ctx: Context) -> st
     lines.append("")
     lines.append("## Contents")
     lines.append("")
+    for title in _intro_headings(intro):
+        lines.append(f"- [{title}](#{_slug(title)})")
     for section in sections:
         lines.append(f"- [{section.title}](#{_slug(section.title)})")
     lines.append("")
@@ -422,13 +456,77 @@ def _note_html(text: str) -> str:
     return "".join(parts)
 
 
+def _inline_rich(text: str) -> str:
+    """:func:`_inline` plus ``*italic*`` and ``[text](url)``, for the intro only — the notes
+    use a bare ``*`` in places where it is not emphasis."""
+    out = _inline(text)
+    out = re.sub(r"(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])", r"<em>\1</em>", out)
+    out = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', out)
+    return out
+
+
+def _intro_html(text: str) -> str:
+    """The intro's Markdown subset (see :func:`load_intro`) as HTML."""
+    out: List[str] = []
+    lines = text.splitlines()
+    i = 0
+
+    def cells(row: str) -> List[str]:
+        return [c.strip() for c in row.strip().strip("|").split("|")]
+
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if not stripped:
+            i += 1
+        elif stripped.startswith("### "):
+            out.append(f"<h3>{_inline_rich(stripped[4:])}</h3>")
+            i += 1
+        elif stripped.startswith("## "):
+            title = stripped[3:].strip()
+            out.append(f'<h2 id="{_slug(title)}">{_inline_rich(title)}</h2>')
+            i += 1
+        elif stripped.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append(lines[i])
+                i += 1
+            head, body = cells(rows[0]), [cells(r) for r in rows[2:]]
+            th = "".join(f"<th>{_inline_rich(c)}</th>" for c in head)
+            trs = "".join(
+                "<tr>" + "".join(f"<td>{_inline_rich(c)}</td>" for c in r) + "</tr>" for r in body
+            )
+            out.append(f'<table class="intro"><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table>')
+        elif stripped.startswith("- "):
+            items: List[str] = []
+            while i < len(lines) and lines[i].strip():
+                item = lines[i].strip()
+                if item.startswith("- "):
+                    items.append(item[2:])
+                elif items:  # a wrapped continuation line
+                    items[-1] += " " + item
+                i += 1
+            out.append("<ul>" + "".join(f"<li>{_inline_rich(t)}</li>" for t in items) + "</ul>")
+        else:
+            para = []
+            while i < len(lines) and lines[i].strip() and not lines[i].strip().startswith(("#", "|", "- ")):
+                para.append(lines[i].strip())
+                i += 1
+            out.append(f"<p>{_inline_rich(' '.join(para))}</p>")
+    return "\n".join(out)
+
+
 def html_report(corpora: List[Corpus], sections: List[Section], ctx: Context) -> str:
     meta = corpora[0].meta
+    intro = load_intro(ctx)
+    intro_html = f'<section class="intro">{_intro_html(intro)}</section>' if intro else ""
     facts = "".join(
         f"<div><dt>{html.escape(k)}</dt><dd>{_inline(str(v))}</dd></div>"
         for k, v in _header_facts(corpora)
     )
     contents = "".join(
+        f'<li><a href="#{_slug(t)}">{html.escape(t)}</a></li>' for t in _intro_headings(intro)
+    ) + "".join(
         f'<li><a href="#{_slug(s.title)}">{html.escape(s.title)}</a></li>' for s in sections
     )
     body = []
@@ -457,6 +555,7 @@ def html_report(corpora: List[Corpus], sections: List[Section], ctx: Context) ->
 <h1>Duel 52 — self-play analysis: {html.escape(meta['variant'])}</h1>
 <p>Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} · corpus schema
 {meta['schema']} · tables also in <code>{html.escape(ctx.dataset)}.md</code></p>
+{intro_html}
 <dl class="facts">{facts}</dl>
 <p class="note">Every agent plays <strong>itself</strong>. Intervals are 95% and clustered on
 the deal, since both games of a colour-paired deal hold the same cards. Turn numbers are the

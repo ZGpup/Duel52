@@ -87,6 +87,7 @@ pub mod ladder;
 pub mod menu;
 pub mod nn;
 pub mod outcome;
+pub mod pbs;
 pub mod player;
 pub mod powers;
 pub mod probe;

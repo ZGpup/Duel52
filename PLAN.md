@@ -27,6 +27,7 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
 | 7. R-NaD | Held in reserve, on a tripwire |
+| 9. ReBeL | Branch `rebel`. First sweep done (F9.1): 0.290 ± 0.081 vs `32c-24h-best@256` after 2 h; next a longer `baseline` |
 
 ## What is done
 
@@ -564,6 +565,39 @@ The consequence for this item is a sizing rule rather than a fact: pick `selfpla
 gate is a tax and not a partner. Below roughly 6,000 games against a 600 game gate the run
 spends more than half its wall clock evaluating itself, which is compute that buys precision on
 a number the gate only needs to get roughly right.
+
+### 9. ReBeL, a search-based equilibrium learner
+
+**Status: built 2026-12-11 on branch `rebel`; validated on Leduc; first Duel 52 sweep run
+2026-12-12 (7.0 h) — `FINDINGS.md` F9.1: `baseline` reaches 0.290 ± 0.081 against
+`32c-24h-best@256` in 2 h, `k32` 0.033 and `depth2` 0.000, and at equal training data the
+three look alike.** ReBeL (Brown et al. 2020) adds what
+AlphaZero and R-NaD lack together: test-time search whose fixed point is an equilibrium, by
+solving depth-limited subgames over public belief states with CFR and a PBS value net.
+
+What was built, and the calls made:
+
+- **Sampled beliefs** (owner's call): K hidden states per player drawn uniformly among the
+  consistent ones at every root; K² spliced worlds. ReBeL enumerates hands; Duel 52 cannot.
+  [ASSUMED] uniform roots are close enough to be worth measuring — Leduc's
+  `propagate`-vs-`uniform` comparison is the price tag.
+- **rebel's structure**: `liars_sp.yaml`'s keys, its epoch / throttle / LR schedule /
+  validation snapshots, and `epoch{N}.ckpt` + `.torchscript` every 10 epochs.
+- **Measurement**: exact exploitability on Leduc; on Duel 52 a seat-paired match against
+  `32c-24h-best@256` at every checkpoint and the witness bound it implies; at the end of a
+  run a 100-game match and an analysis corpus beside AlphaZero in `analysis/rebel-sweep`.
+- **The sweep**: baseline (depth 1, K = 16, 64 linear-CFR iterations, warm start from
+  `32c-24h-best`), `depth2`, `k32` — one factor at a time. `configs/rebel/sweep.toml`.
+
+Answered by the sweep: the value net does learn to read the belief summaries with uniform
+roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
+
+1. **A longer `baseline`** — still climbing at epoch 50 and data-starved; the cheapest next
+   result is the same config for 8 h, resumed from `runs/rebel-sweep/baseline`.
+2. **Depth at equal data**: `baseline`'s final net searched at depth 2, and `depth2`'s at
+   depth 1, both against `32c-24h-best@256`; and depth 2 at 256 CFR iterations, to test
+   whether its 37% mixed roots are an unconverged solve.
+3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
 
 ## Held in reserve
 
