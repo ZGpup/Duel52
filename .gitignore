@@ -53,6 +53,6 @@ venv/
 # macOS
 .DS_Store
 
-# Overview document
-overview.typ
-overview.pdf
+# Overview document. Anchored, so the copy in archive/ is tracked.
+/overview.typ
+/overview.pdf

@@ -14,10 +14,9 @@ the instrument.
 | `FINDINGS.md` | Strategy insights as they emerge. This is the actual output of the project. **Prose, argued.** |
 | `analysis/<variant>.md`, `.html` | The comparison document: the same measurements for every agent, side by side, with almost no prose. Regenerated in seconds from the corpora by `python -m duel52.analysis`, so it is never edited by hand. `FINDINGS.md` is where a number from it becomes a claim. |
 | `README.md` | The public front door, and where `duel52 replay` is documented. |
-| `RENTING.md` | How to rent a box and run `PLAN.md` item 7 on it, written for someone who has never rented one. Provider choice, the two ways to lose the run, and the Stage 1 measurements. |
 | `configs/rules/README.md` | **The rules-mod system**, and the ruleset registry. Where rules live, the three tiers a change falls into and what each costs, provenance, the encoder reserve, and the four things to run before a ruleset earns a training run. Read the tiers before pricing any rule change and "Provenance" before trusting any number. |
 | `CLAUDE.md` | This file. Commands, architecture, and the traps. |
-| `archive/` | The superseded working docs, frozen 2026-09-05 and not maintained. |
+| `archive/` | The superseded working docs, frozen 2026-09-05 and not maintained, plus the working notes moved there on 2026-12-13: `RENTING.md` (how to rent a box and run `PLAN.md` item 7), `MODULAR_RULES.md`, `ALGORITHM_EXPLANATION.md` and the `overview` document. Tracked for collaborators' reference. |
 
 ⚠️ **`DESIGN.md`, `OPEN_QUESTIONS.md` and `REPLAY.md` were archived on 2026-09-05.** Roughly 90
 source comments still cite `DESIGN.md §N`; those section numbers are unchanged and refer to
@@ -593,7 +592,7 @@ generation (the gate is a fixed tax, so 15,000 games at 12 hours buys precision 
 generations), `epochs_per_generation` in place of a fixed step count (`train-big`'s 2,800 steps
 are 3.0 epochs over a single random-init shard at generation 1), and a wider
 `reference_tolerance` (0.05 gives a plateaued panel row up to a 52% chance of ending the run on
-five false refusals). `RENTING.md` is how to get the box. `PLAN.md` §4.5 is the order to run
+five false refusals). `archive/RENTING.md` is how to get the box. `PLAN.md` §4.5 is the order to run
 them in.
 
 **A model's name is `duel52-<rules>-<learner>-<run>`**: `split` / `base` / `traps`, then `az`
