@@ -1,6 +1,6 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split.html`](split.html)
+Generated 2026-12-11 01:41 UTC · corpus schema 1 · figures in [`split.html`](split.html)
 
 - **variant** — split
 - **ruleset** — canonical-2026-09/8a9767ea88977b84
@@ -9,7 +9,7 @@ Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`split.html`](s
 - **hand size** — 5
 - **stalemate** — 20 quiet turns
 - **deal seeds** — 1–1000
-- **models** — gen031@1000, lane-gen032@1000
+- **models** — split-az-fifth@1000, split-az-seventh@1000
 - **games per model** — 2,000, 2,000
 
 Every agent plays **itself**. Intervals are 95% and clustered on the deal, since both games of a colour-paired deal hold the same cards. Turn numbers are the player's own turns, 1-based.
@@ -36,8 +36,8 @@ One agent per column, each playing **itself**. Every corpus in this document was
 
 | model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | netmcts:models/duel52-split-gen031.d52nn@1000 | — | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
-| lane-gen032@1000 | netmcts:models/duel52-split-lane-gen032.d52nn@1000 | — | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
+| split-az-fifth@1000 | netmcts:models/duel52-split-az-fifth.d52nn@1000 | — | 2,000 | 1,000 | 8 | 81,457 | 0.395 | 1.41 h |
+| split-az-seventh@1000 | netmcts:models/duel52-split-az-seventh.d52nn@1000 | — | 2,000 | 1,000 | 8 | 82,328 | 0.155 | 3.57 h |
 
 ## First vs second player
 
@@ -45,8 +45,8 @@ The score of whoever moved first, pooled over both halves of every colour-paired
 
 | model | first-player score | P0 wins | P1 wins | draws | draw rate | separated from 0.500 |
 |---|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | 0.5170 ± 0.0250 | 1,028 | 960 | 12 | 0.60% | no |
-| lane-gen032@1000 | 0.4928 ± 0.0241 | 971 | 1,000 | 29 | 1.45% | no |
+| split-az-fifth@1000 | 0.5170 ± 0.0250 | 1,028 | 960 | 12 | 0.60% | no |
+| split-az-seventh@1000 | 0.4928 ± 0.0241 | 971 | 1,000 | 29 | 1.45% | no |
 
 *The figure is in [`split.html`](split.html#first-vs-second-player).*
 
@@ -56,8 +56,8 @@ Turns here are the game's, not one player's: a game of 42 turns is 21 each. The 
 
 | model | mean turns | median | p10 – p90 | draw rate | stalemate / mutual / cap | reached unlock | mean unlock turn |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| gen031@1000 | 48.0 | 48 | 44 – 51 | 0.60% | 0 / 12 / 0 | 100.0% | 13.0 |
-| lane-gen032@1000 | 47.2 | 48 | 43 – 51 | 1.45% | 0 / 29 / 0 | 100.0% | 13.0 |
+| split-az-fifth@1000 | 48.0 | 48 | 44 – 51 | 0.60% | 0 / 12 / 0 | 100.0% | 13.0 |
+| split-az-seventh@1000 | 47.2 | 48 | 43 – 51 | 1.45% | 0 / 29 / 0 | 100.0% | 13.0 |
 
 ## Average card play turn
 
@@ -65,10 +65,10 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 | model | mean play turn | cards |
 |---|---:|---:|
-| gen031@1000 | 10.997 ± 0.036 | 69,457 |
-| lane-gen032@1000 | 10.670 ± 0.042 | 70,328 |
+| split-az-fifth@1000 | 10.997 ± 0.036 | 69,457 |
+| split-az-seventh@1000 | 10.670 ± 0.042 | 70,328 |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 6.72 ± 0.16 | 5,448 | 7.42 ± 0.18 | 5,405 |
 | 2 | View | 11.33 ± 0.20 | 5,612 | 12.60 ± 0.22 | 5,489 |
@@ -92,10 +92,10 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
-| gen031@1000 | 11.23 ± 0.04 | 64,157 | 11.33 ± 0.04 |
-| lane-gen032@1000 | 11.04 ± 0.05 | 61,753 | 11.03 ± 0.04 |
+| split-az-fifth@1000 | 11.23 ± 0.04 | 64,157 | 11.33 ± 0.04 |
+| split-az-seventh@1000 | 11.04 ± 0.05 | 61,753 | 11.03 ± 0.04 |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 6.85 ± 0.16 | 5,390 | 7.46 ± 0.18 | 5,272 |
 | 2 | View | 12.37 ± 0.22 | 4,789 | 13.32 ± 0.28 | 4,260 |
@@ -113,7 +113,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Flips the owner chose, played cards only.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 6.86 ± 0.16 | 7.47 ± 0.18 |
 | 2 | View | 12.34 ± 0.22 | 13.11 ± 0.25 |
@@ -131,7 +131,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Any cause — chosen, cascaded, or sprung.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 15.49 ± 0.19 | 16.24 ± 0.21 |
 | 2 | View | 15.64 ± 0.23 | 16.43 ± 0.22 |
@@ -161,10 +161,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean turns face-down (among flipped) | never flipped | mean turns to exit (all cards) |
 |---|---:|---:|---:|
-| gen031@1000 | 0.49 ± 0.01 | 3.8% | 0.55 ± 0.01 |
-| lane-gen032@1000 | 0.58 ± 0.01 | 4.6% | 0.66 ± 0.02 |
+| split-az-fifth@1000 | 0.49 ± 0.01 | 3.8% | 0.55 ± 0.01 |
+| split-az-seventh@1000 | 0.58 ± 0.01 | 4.6% | 0.66 ± 0.02 |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.16 ± 0.02 | 5,417 | 0.06 ± 0.01 | 5,388 |
 | 2 | View | 1.06 ± 0.06 | 5,068 | 0.96 ± 0.06 | 4,793 |
@@ -182,7 +182,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Turns face-down before being flipped, by rank.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.006 ± 0.002 | 0.003 ± 0.002 |
 | 2 | View | 0.097 ± 0.008 | 0.127 ± 0.009 |
@@ -200,7 +200,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Share of played cards of each rank never turned face-up.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.16 ± 0.02 | 0.07 ± 0.01 |
 | 2 | View | 1.24 ± 0.06 | 1.12 ± 0.06 |
@@ -226,10 +226,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean hand at unlock | median | score of the larger hand | games | tied |
 |---|---:|---:|---:|---:|---:|
-| gen031@1000 | 6.81 ± 0.03 | 7 | 0.7717 ± 0.0213 | 1,610 | 19.5% |
-| lane-gen032@1000 | 6.45 ± 0.04 | 6 | 0.6832 ± 0.0243 | 1,558 | 22.1% |
+| split-az-fifth@1000 | 6.81 ± 0.03 | 7 | 0.7717 ± 0.0213 | 1,610 | 19.5% |
+| split-az-seventh@1000 | 6.45 ± 0.04 | 6 | 0.6832 ± 0.0243 | 1,558 | 22.1% |
 
-| margin | gen031@1000 | lane-gen032@1000 |
+| margin | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---:|---:|
 | +1 | 0.6766 ± 0.0345 | 0.5940 ± 0.0359 |
 | +2 | 0.7985 ± 0.0347 | 0.7115 ± 0.0426 |
@@ -246,7 +246,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 **Read the exclusive table.** It is the score of the games where you held the card and your opponent did not. The inclusive one pools in the games where both held it, and those contribute a win and a loss in symmetric pairs — they pull every rank toward 0.500 without saying anything about the card.
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5574 ± 0.0357 | 1,002 | 0.5215 ± 0.0342 | 1,002 |
 | 2 | View | 0.4628 ± 0.0354 | 980 | 0.5041 ± 0.0348 | 980 |
@@ -264,7 +264,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 *Score when you hold this rank and the opponent does not.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.5359 ± 0.0224 | 0.5134 ± 0.0214 |
 | 2 | View | 0.4777 ± 0.0212 | 0.5024 ± 0.0208 |
@@ -290,7 +290,7 @@ The same two estimators, on the hand held when the last pile emptied. Restricted
 
 The second table is the one to trust. Holding a particular rank at the unlock is partly just holding *more cards*, and the section above shows that is worth something on its own; **adjusted** subtracts the mean score at the same hand size, leaving what is associated with the card rather than with the size of the hand it sits in. It is a difference from 0, not a win rate: `+0.02` is two points of win probability above an average hand of that size.
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5175 ± 0.0554 | 343 | 0.5534 ± 0.0445 | 534 |
 | 2 | View | 0.4878 ± 0.0339 | 943 | 0.5401 ± 0.0321 | 1,011 |
@@ -308,7 +308,7 @@ The second table is the one to trust. Holding a particular rank at the unlock is
 
 *Score when you hold this rank at the unlock and the opponent does not.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | -0.0230 ± 0.0478 | +0.0275 ± 0.0404 |
 | 2 | View | -0.0604 ± 0.0305 | +0.0050 ± 0.0308 |
@@ -334,10 +334,10 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 | model | pairs declared per player-game | per game (both sides) | player-games with a pair | cards that were ever paired |
 |---|---:|---:|---:|---:|
-| gen031@1000 | 0.043 ± 0.007 | 0.09 | 4.2% | 0.4% |
-| lane-gen032@1000 | 0.094 ± 0.010 | 0.19 | 9.1% | 0.9% |
+| split-az-fifth@1000 | 0.043 ± 0.007 | 0.09 | 4.2% | 0.4% |
+| split-az-seventh@1000 | 0.094 ± 0.010 | 0.19 | 9.1% | 0.9% |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.001 ± 0.001 | 6,380 | 0.004 ± 0.002 | 6,337 |
 | 2 | View | 0.002 ± 0.001 | 6,466 | 0.006 ± 0.003 | 6,343 |
@@ -355,7 +355,7 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 *Share of the cards of each rank that entered play and were ever a member of a declared pair. The rate that is comparable across ranks.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.001 ± 0.001 | 0.003 ± 0.002 |
 | 2 | View | 0.001 ± 0.001 | 0.005 ± 0.002 |
@@ -381,10 +381,10 @@ Every card that entered play and was killed, split by which side it was showing 
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| gen031@1000 | 34.30 | 84.2% | 0.9168 ± 0.0024 | 0.0832 |
-| lane-gen032@1000 | 33.51 | 81.4% | 0.9274 ± 0.0021 | 0.0726 |
+| split-az-fifth@1000 | 34.30 | 84.2% | 0.9168 ± 0.0024 | 0.0832 |
+| split-az-seventh@1000 | 33.51 | 81.4% | 0.9274 ± 0.0021 | 0.0726 |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.967 ± 0.005 | 5,831 | 0.982 ± 0.004 | 5,685 |
 | 2 | View | 0.885 ± 0.009 | 5,534 | 0.882 ± 0.009 | 4,982 |
@@ -402,7 +402,7 @@ Every card that entered play and was killed, split by which side it was showing 
 
 *Of the cards of this rank that died, the share that were face-up at the time.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.914 ± 0.007 | 0.897 ± 0.008 |
 | 2 | View | 0.856 ± 0.009 | 0.785 ± 0.011 |
@@ -428,10 +428,10 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 | model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
 |---|---:|---:|---:|---:|---:|
-| gen031@1000 | 0.924 | 0.018 | 0.046 | 0.013 | 0.941 |
-| lane-gen032@1000 | 0.878 | 0.056 | 0.048 | 0.018 | 0.934 |
+| split-az-fifth@1000 | 0.924 | 0.018 | 0.046 | 0.013 | 0.941 |
+| split-az-seventh@1000 | 0.878 | 0.056 | 0.048 | 0.018 | 0.934 |
 
-| rank | power | gen031@1000 | n | lane-gen032@1000 | n |
+| rank | power | split-az-fifth@1000 | n | split-az-seventh@1000 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.994 ± 0.002 | 5,448 | 0.997 ± 0.002 | 5,405 |
 | 2 | View | 0.903 ± 0.008 | 5,612 | 0.873 ± 0.009 | 5,489 |
@@ -449,7 +449,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 *Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | 0.005 ± 0.002 | 0.003 ± 0.001 |
 | 2 | View | 0.080 ± 0.007 | 0.084 ± 0.008 |
@@ -479,7 +479,7 @@ Two answers to the same question, by different routes, and they are worth readin
 
 The *dealt* table is the one with an identification argument behind it: the opening hand is dealt at random, so how many of a rank you were dealt is randomly assigned and its coefficient is a causal effect rather than a correlation. The *unlock* table is what you were still holding, which you chose, and it is descriptive.
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | +0.73 ± 0.11 | +3.50 ± 0.14 |
 | 2 | View | -2.70 ± 0.07 | -2.99 ± 0.13 |
@@ -497,7 +497,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 *`duel52 card-value`: holding the position fixed, what is this card worth in hand rather than an average card, in win-probability points? Each column is that checkpoint's own value head.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | +4.51 ± 2.96 | +2.30 ± 2.71 |
 | 2 | View | -3.90 ± 2.75 | -0.59 ± 2.68 |
@@ -515,7 +515,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 ***Dealt.** A logistic fit of the result on how many more of each rank you were dealt than your opponent, relative to an average card, in win-probability points. The opening hand is dealt at random, so this is a randomised comparison rather than a correlation — it is the closest thing here to an experiment.*
 
-| rank | power | gen031@1000 | lane-gen032@1000 |
+| rank | power | split-az-fifth@1000 | split-az-seventh@1000 |
 |---|---|---:|---:|
 | A | Action | -2.74 ± 5.37 | +2.53 ± 4.00 |
 | 2 | View | -10.30 ± 3.51 | -4.14 ± 2.81 |

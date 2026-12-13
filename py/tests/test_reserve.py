@@ -36,7 +36,7 @@ RESERVE_RULES = REPO / "configs" / "rules" / "seven-shield.toml"
 SLOTS = 21
 
 #: The layout every shipped checkpoint was written against. Corroborated by the headers of
-#: all six files in ``models/``, which predate the reserve.
+#: every file in ``models/``, most of which predate the reserve.
 SHIPPED_OBS_HASH = "b1355a841a1fdc4a"
 SHIPPED_ACTION_HASH = "5169f9461d627b39"
 
@@ -112,7 +112,7 @@ def test_every_reserve_ruleset_shares_one_layout():
 def test_a_base_checkpoint_is_refused_by_a_reserve_ruleset():
     """The loud failure. A shipped net cannot silently play a game it has no inputs for."""
     ext = spec_for("split", SLOTS, _rules(RESERVE_RULES))
-    ckpt = read_checkpoint(REPO / "models" / "duel52-split-lane-gen032.d52nn")
+    ckpt = read_checkpoint(REPO / "models" / "duel52-split-az-seventh.d52nn")
     with pytest.raises(ValueError) as e:
         ckpt.check_against(ext)
     # The message has to name what moved, or the reader's first guess is the training run.
@@ -162,7 +162,7 @@ def test_widen_preserves_the_function(tmp_path):
     """
     from duel52.nn.__main__ import main
 
-    source = REPO / "models" / "duel52-split-lane-gen032.d52nn"
+    source = REPO / "models" / "duel52-split-az-seventh.d52nn"
     wide = tmp_path / "wide.d52nn"
     assert (
         main(
@@ -231,7 +231,7 @@ def test_widen_refuses_a_checkpoint_that_is_already_wide(tmp_path):
     """Widening twice would scatter an extended vector through a base-sized map."""
     from duel52.nn.__main__ import main
 
-    source = REPO / "models" / "duel52-split-lane-gen032.d52nn"
+    source = REPO / "models" / "duel52-split-az-seventh.d52nn"
     wide = tmp_path / "wide.d52nn"
     main(
         [
@@ -258,7 +258,7 @@ def test_widen_refuses_a_slot_count_mismatch(tmp_path):
         main(
             [
                 "widen",
-                "--in", str(REPO / "models" / "duel52-split-lane-gen032.d52nn"),
+                "--in", str(REPO / "models" / "duel52-split-az-seventh.d52nn"),
                 "--out", str(tmp_path / "x.d52nn"),
                 "--rules-file", _rules(RESERVE_RULES),
             ]

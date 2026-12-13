@@ -1,8 +1,8 @@
-# Fine-tune lane-gen032 on `two-blast-four-bomb`: the 2 and the 4 become face-down traps.
+# Fine-tune split-az-seventh on `two-blast-four-bomb`: the 2 and the 4 become face-down traps.
 #
 #   .venv/bin/python -m duel52.train check --config configs/train-mod-traps-3h.toml
 #   .venv/bin/python -m duel52.train run --config configs/train-mod-traps-3h.toml \
-#       --run-dir runs/mod-traps --init-from models/duel52-split-lane-gen032.d52nn
+#       --run-dir runs/mod-traps --init-from models/duel52-split-az-seventh.d52nn
 #   # stopped? add --resume (and drop --init-from) to carry on inside the same generation
 #
 # **This is `train-mod-3h.toml` with two lines changed**: `rules_file` and the seed block.
@@ -11,7 +11,7 @@
 # start and why generation 1 is legitimately cross-ruleset. Nothing here re-derives it.
 #
 # The ruleset is Tier 2 (`MODULAR_RULES.md` §2): two named power variants and no encoder
-# change, so lane-gen032 loads as it is. Verified with `duel52 config`:
+# change, so split-az-seventh loads as it is. Verified with `duel52 config`:
 #
 #   two-blast-four-bomb  rules e108e420b08c8675  layout: base (no reserve)
 #
@@ -20,11 +20,11 @@
 # ============================================================================
 #
 # **Does behaviour change?** Three measurements, each run once on the baseline and once on
-# this run's output. The baseline is lane-gen032 under canonical rules; the candidate is
+# this run's output. The baseline is split-az-seventh under canonical rules; the candidate is
 # `runs/mod-traps/checkpoints/best.d52nn` under this ruleset. Use the same flags for both.
 #
 #   1. **The analysis document**: flip timing, flip rate by rank, card fates, lane and attack
-#      shape, side by side. `analysis/split-64/` already holds lane-gen032 at 64 sims, so
+#      shape, side by side. `analysis/split-64/` already holds split-az-seventh at 64 sims, so
 #      the candidate needs only its own corpus at the same budget. ⚠️ Name the dataset.
 #      Otherwise it defaults to the variant's name, `split`, and the reader refuses to mix
 #      rules hashes in one document.
@@ -64,7 +64,7 @@
 # ⚠️ **Two limits on what this can show.**
 #
 #   - **A rules change is confounded with three more hours of training.** Whatever moves
-#     between lane-gen032 and this run's output moved for both reasons. The clean control is
+#     between split-az-seventh and this run's output moved for both reasons. The clean control is
 #     this file with `rules_file = "configs/rules/canonical.toml"` and its own seed block,
 #     run for the same three hours. That costs another three hours and is worth it only if a
 #     change here turns out to matter.
@@ -77,11 +77,11 @@
 # `canonical.toml`, so: split).
 rules_file = "configs/rules/two-blast-four-bomb.toml"
 
-encoding_slots = 21               # FINDINGS.md F3.1; must match lane-gen032's header
+encoding_slots = 21               # FINDINGS.md F3.1; must match split-az-seventh's header
 stalemate_value = 0.0             # FINDINGS.md F3.6
 
 [net]
-# Pinned by the warm start: lane-gen032 is lane 128 x 3, and `--init-from` refuses a
+# Pinned by the warm start: split-az-seventh is lane 128 x 3, and `--init-from` refuses a
 # checkpoint whose trunk disagrees with these.
 arch = "lane"
 width = 128

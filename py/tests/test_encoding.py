@@ -179,7 +179,7 @@ def test_a_game_can_be_built_at_the_slot_bound_its_checkpoint_was_trained_at():
 
 
 def test_the_lane_metric_reproduces_the_published_measurement():
-    """``FINDINGS.md`` F4.3 measured gen022 over seeds 1–8 and got 28/43 agreements and an
+    """``FINDINGS.md`` F4.3 measured split-az-fourth over seeds 1–8 and got 28/43 agreements and an
     opening prior of .335 / .262 / .403. ``duel52.lanes`` recomputes it by a different route
     — the engine's permutation tables rather than hand-fixed replay records — so this is a
     regression test on the whole stack at once: the encoder, the tables, the checkpoint
@@ -189,9 +189,10 @@ def test_the_lane_metric_reproduces_the_published_measurement():
     it would be an error in the thing that says whether the augmentation is wired up.
     """
     pytest.importorskip("torch")
-    checkpoint = Path(__file__).resolve().parents[2] / "models" / "duel52-split-gen022.d52nn"
+    # split-az-fourth is not shipped: it lives in its run directory, which is not in git.
+    checkpoint = Path(__file__).resolve().parents[2] / "runs" / "fourth" / "checkpoints" / "gen006.d52nn"
     if not checkpoint.exists():
-        pytest.skip("the shipped gen022 checkpoint is not in this clone")
+        pytest.skip("split-az-fourth (runs/fourth/checkpoints/gen006.d52nn) is not on this machine")
 
     from duel52.lanes import measure
 

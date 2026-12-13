@@ -1,0 +1,55 @@
+# PLAN.md item 8: R-NaD for **24 hours on one 40 GB GPU**, **base (shared-deck) rules**.
+# `run-plans/2026-09-29.md` is the operational side (slurm job 31).
+#
+#   .venv/bin/python -m duel52.rnad check --config configs/rnad-24h-base.toml
+#   .venv/bin/python -m duel52.rnad bench --config configs/rnad-24h-base.toml --steps 5
+#   .venv/bin/python -m duel52.rnad run   --config configs/rnad-24h-base.toml --run-dir runs/rnad-24h-base
+#
+# **This is `configs/rnad-24h.toml` with the game changed.** Read it, and through it
+# `rnad-3h.toml`. Two lines moved:
+#
+#   1. `rules_file = "configs/rules/base.toml"`: the shared deck, stamped `base-2026-09`.
+#   2. `seed`, a block of its own.
+#
+# `encoding_slots` stays 21, as on the split deck. The shared deck's bound is also 21
+# (`configs/rules/base.toml` has the argument), and it matches `base-az-32c24h`, so the two
+# checkpoints can be put in one analysis document. Memory and step time are therefore the
+# canonical run's: read its header and `bench`'s projection against it.
+
+[game]
+rules_file = "configs/rules/base.toml"
+encoding_slots = 21
+stalemate_value = 0.0
+
+[net]
+arch = "lane"
+width = 128
+blocks = 6
+value_hidden = 128
+
+[rnad]
+device = "auto"
+batch_games = 256
+learner_chunk = 0
+entropy_schedule_size = [3000]
+entropy_schedule_repeats = [1]
+target_network_avg = 0.0033
+learning_rate = 5e-4
+eta_reward_transform = 0.2
+adam_b1 = 0.0
+adam_b2 = 0.999
+adam_eps = 1e-7
+nerd_beta = 2.0
+nerd_clip = 10000.0
+c_vtrace = 1.0
+
+[run]
+hours = 24.0
+# 80,000,000+: clear of rnad-24h.toml's 60M block with room for ~78,000 steps.
+seed = 80000000
+threads = 0
+log_every = 10
+eval_every = 1500
+eval_games = 1000
+eval_opponents = ["random", "greedy"]
+save_every_secs = 300.0

@@ -6,7 +6,7 @@
 
     # continue from a shipped checkpoint rather than from a random init
     python -m duel52.train run --config configs/train-2h.toml --run-dir runs/fourth \
-        --init-from models/duel52-split-gen016.d52nn
+        --init-from runs/third/checkpoints/gen016.d52nn
 
 ``check`` is the five-second version of the run: it validates the config, resolves the
 device, confirms the engine binary is there and agrees about the encoding layout, and prints

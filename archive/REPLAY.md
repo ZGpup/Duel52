@@ -46,8 +46,8 @@ kilobyte.
 
 ```bash
 ./target/release/duel52 play --encoding-slots 21 --seed 123 \
-    --record games/owner-vs-gen031.jsonl \
-    --opponent netmcts:models/duel52-split-gen031.d52nn@4096
+    --record games/owner-vs-split-az-fifth.jsonl \
+    --opponent netmcts:models/duel52-split-az-fifth.d52nn@4096
 ```
 
 Two properties of the format are deliberate and worth knowing:
@@ -66,7 +66,7 @@ Two properties of the format are deliberate and worth knowing:
 a file you have not opened in a month.
 
 ```
-games/owner-vs-gen006.jsonl — 1 game(s)
+games/owner-vs-split-az-fourth.jsonl — 1 game(s)
 
 game          seed    seat   nodes   result  opponent
    1           123      P0     158     loss  netmcts:runs/fourth/checkpoints/gen006.d52nn@4096
@@ -78,7 +78,7 @@ the number of turns — see §0.
 ## 3. The walk
 
 ```bash
-./target/release/duel52 replay --record games/owner-vs-gen006.jsonl --game 1
+./target/release/duel52 replay --record games/owner-vs-split-az-fourth.jsonl --game 1
 ```
 
 ```

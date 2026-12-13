@@ -17,7 +17,7 @@
 #
 # This run starts from a **random init**, and now for a second and stronger reason: it is
 # lane-equivariant (`arch = "lane"`), which shares no tensor name with the flat network every
-# shipped checkpoint is. `--init-from` refuses across the two by name. The gen031 reference
+# shipped checkpoint is. `--init-from` refuses across the two by name. The split-az-fifth reference
 # column below is therefore the run's progress chart rather than a formality.
 #
 # ⚠️ **Rebuilt after `runs/sixth` (FINDINGS.md F4.6).** Four things changed, and three of them
@@ -44,7 +44,7 @@ stalemate_value = 0.0             # FINDINGS.md F3.6
 # **The lane-equivariant network** — PLAN.md §4.2b, FINDINGS.md F4.6. The trunk runs once per
 # lane with one shared set of weights and the lanes interact only through their mean, so a
 # lane preference is unrepresentable rather than merely small: `runs/sixth` measured policy TV
-# 0.000 and agreement 128/128, against gen031's augmented 0.039 and 114/128, and those hold on
+# 0.000 and agreement 128/128, against split-az-fifth's augmented 0.039 and 114/128, and those hold on
 # a random init and do not erode with training.
 arch = "lane"
 
@@ -57,7 +57,7 @@ arch = "lane"
 #
 # Measured on the 8-core laptop, 40 games at 256 sims (F4.6):
 #
-#   flat 128x3 (gen031), no capping    2.0 games/sec   1.00x
+#   flat 128x3 (split-az-fifth), no capping    2.0 games/sec   1.00x
 #   lane 128x3 + capping               2.0             1.00x
 #   lane 128x4 + capping               1.7             0.85x
 #   lane 128x6 + capping               1.2             0.60x
@@ -218,24 +218,24 @@ sims = 256
 # freeze the current best and add it as a fourth entry.
 #
 # A veto, never a target.
-# **gen031, not gen016.** gen016 was the incumbent when this file was written; gen031 beats it
+# **split-az-fifth, not split-az-third.** split-az-third was the incumbent when this file was written; split-az-fifth beats it
 # by +189 Elo end to end (F4.1, F4.5) and is the agent this run has to clear to be worth
-# shipping. A gen016 column would spend 48 generations re-measuring a fight that is over.
+# shipping. A split-az-third column would spend 48 generations re-measuring a fight that is over.
 #
-# ⚠️ **Read this column's slope, never its level.** It scores gen031 at **@64** against the
+# ⚠️ **Read this column's slope, never its level.** It scores split-az-fifth at **@64** against the
 # candidate's @256 — a deliberate 4:1 search handicap, because a from-scratch net reads 0.00
-# against gen031@256 for many generations and a column pinned at zero says nothing. In
+# against split-az-fifth@256 for many generations and a column pinned at zero says nothing. In
 # `runs/sixth` this row reached 0.515 while the honest equal-simulation match was
 # 0.3233 ± 0.0527, i.e. −128 Elo. F3.8 and F4.4 price 64 → 256 at ~+141 Elo, which is very
-# nearly the whole gap. **The run's real result is an equal-sims match against gen031, run at
+# nearly the whole gap. **The run's real result is an equal-sims match against split-az-fifth, run at
 # the end** — not this column.
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen031.d52nn@64"]
+reference = ["random", "greedy", "netmcts:models/duel52-split-az-fifth.d52nn@64"]
 reference_games = 300
 
 # **A saturated row is re-run at 60 games, not 300.** Once a row's best-ever reaches 0.99 it
 # has stopped being a measurement and become a one-bit check — did the agent fall off a
 # cliff — and a bit does not need 300 games. Measured with
-# `match --a netmcts:models/duel52-split-gen031.d52nn@256 --b {random,greedy} --games 120
+# `match --a netmcts:models/duel52-split-az-fifth.d52nn@256 --b {random,greedy} --games 120
 # --encoding-slots 21 --seed 1` on the 8-core laptop: 6.1 games/s and 4.5 games/s, so the
 # two saturated rows cost 46.3 s a generation. Here it is 300 → 60 on two of three rows.
 #
@@ -265,7 +265,7 @@ reference_saturated_at = 0.99
 # Simulated over 40 generations at 300 games, 40,000 trials, as P(veto per generation) and
 # P(five in a row, which **ends the run**):
 #
-#   gen031@64 row's trajectory        tol 0.05          tol 0.10
+#   split-az-fifth@64 row's trajectory        tol 0.05          tol 0.10
 #   rising fast, 0.10 -> 0.50         7.4%,  0.4%       0.2%, 0.0%
 #   rising, 0.30 -> 0.50             17.7%,  6.0%       1.0%, 0.0%
 #   nearly flat mid-range at 0.50    29.2%, 20.5%       2.5%, 0.1%

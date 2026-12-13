@@ -5,12 +5,21 @@ two layout hashes that pin it to an encoder. `Weights::load` refuses a checkpoin
 hashes do not match the build loading it, so a stale model fails with a one-line error rather
 than by quietly playing badly.
 
-Checkpoints here are tracked in git as ordinary blobs — no LFS, nothing to install. The three
-flat-trunk checkpoints are ~3.6 MB each, which is what a 949k-parameter fp32 net costs; the
+Checkpoints here are tracked in git as ordinary blobs — no LFS, nothing to install. The
+flat-trunk checkpoint is ~3.6 MB, which is what a 949k-parameter fp32 net costs; the
 lane-equivariant `128 × 3` is 1.7 MB, because sharing one trunk across the three lanes
-*halves* the parameter count while making the network stronger. The two `128 × 6` checkpoints
-from the rented-core run are 2.3 MB: twice the depth, and still smaller than a flat net,
-because depth is linear in the blocks where width is quadratic.
+*halves* the parameter count while making the network stronger. The `128 × 6` checkpoints are
+2.3 MB: twice the depth, and still smaller than a flat net, because depth is linear in the
+blocks where width is quadratic.
+
+**A name is `duel52-<rules>-<learner>-<run>`.** The rules are `split`, `base` or `traps`
+(`two-blast-four-bomb`); the learner is `az` (the AlphaZero loop, `py/duel52/train/`) or `rnad`
+(`py/duel52/rnad/`); the run is its directory under `runs/` for a laptop run (`fifth`, `seventh`)
+or the box and clock for a rented one (`32c24h`, `3h`). Each file is its run's best, except where
+a name ends in `-genNNN`: that is a second file from the same run, kept for a reason its row
+gives. Earlier checkpoints of the flat lineage, `split-az-third` and `split-az-fourth`, are not
+shipped but are still the reference several findings were measured against; their sections at
+the end of this file say where each lives in `runs/`.
 
 > **Note on the citations below.** `PLAN.md` and `FINDINGS.md` were rewritten on 2026-09-05.
 > `PLAN.md` no longer has numbered sections, so a `§4.x` reference here points at
@@ -20,43 +29,40 @@ because depth is linear in the blocks where width is quadratic.
 
 | File | Variant | Slots | Params | Provenance |
 | --- | --- | --- | --- | --- |
-| **[duel52-32c-24h-best.d52nn](duel52-32c-24h-best.d52nn)** — the default | `split` | 21 | 604,005 | `train-24h-32c`, 24 h on 32 rented cores, lane-equivariant `128 × 6` **from a random init** |
-| [duel52-32c-24h-gen039.d52nn](duel52-32c-24h-gen039.d52nn) — the same run's last generation | `split` | 21 | 604,005 | As above; generation 39, kept because it is **not** the same file as `best` |
-| [duel52-traps-32c-24h-gen063.d52nn](duel52-traps-32c-24h-gen063.d52nn) — **`two-blast-four-bomb` rules** | `split` | 21 | 604,005 | `train-24h-32c-mod-traps`, 24 h on 32 cores, lane `128 × 6` from a random init. **Not a canonical-rules agent** |
-| [duel52-base-32c-24h-best.d52nn](duel52-base-32c-24h-best.d52nn) — **`base` rules (shared deck)** | `base` | 21 | 604,005 | `train-24h-32c-base`, ~23.3 h on 32 cores, lane `128 × 6` from a random init. **Not a split-deck agent** |
-| [duel52-split-lane-gen032.d52nn](duel52-split-lane-gen032.d52nn) — superseded | `split` | 21 | 455,013 | Phase 4 `train-7h`, warm-started from `runs/sixth`, lane-equivariant trunk |
-| [duel52-split-gen031.d52nn](duel52-split-gen031.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-3h`, warm-started from gen022, lane augmentation |
-| [duel52-split-gen022.d52nn](duel52-split-gen022.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-2h`, warm-started from gen016 |
-| [duel52-split-gen016.d52nn](duel52-split-gen016.d52nn) — superseded | `split` | 21 | 949,267 | Phase 3 `train-fast`, generation 16 |
+| **[duel52-split-az-32c24h.d52nn](duel52-split-az-32c24h.d52nn)** — the default | `split` | 21 | 604,005 | `train-24h-32c`, 24 h on 32 rented cores, lane-equivariant `128 × 6` **from a random init** |
+| [duel52-split-az-32c24h-gen039.d52nn](duel52-split-az-32c24h-gen039.d52nn) — the same run's last generation | `split` | 21 | 604,005 | As above; generation 39, kept because it is **not** the same file as `best` |
+| [duel52-traps-az-32c24h.d52nn](duel52-traps-az-32c24h.d52nn) — **`two-blast-four-bomb` rules** | `split` | 21 | 604,005 | `train-24h-32c-mod-traps`, 24 h on 32 cores, lane `128 × 6` from a random init. **Not a canonical-rules agent** |
+| [duel52-base-az-32c24h.d52nn](duel52-base-az-32c24h.d52nn) — **`base` rules (shared deck)** | `base` | 21 | 604,005 | `train-24h-32c-base`, ~23.3 h on 32 cores, lane `128 × 6` from a random init. **Not a split-deck agent** |
+| [duel52-base-rnad-3h.d52nn](duel52-base-rnad-3h.d52nn) — **`base` rules, R-NaD** | `base` | 21 | 604,005 | `rnad-3h-base`, 3.5 h on the 12-core laptop, lane `128 × 6` from a random init. Plays by sampling its policy (`netsample:`) |
+| [duel52-split-az-seventh.d52nn](duel52-split-az-seventh.d52nn) — superseded | `split` | 21 | 455,013 | Phase 4 `train-7h`, warm-started from `runs/sixth`, lane-equivariant trunk |
+| [duel52-split-az-fifth.d52nn](duel52-split-az-fifth.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-3h`, warm-started from split-az-fourth, lane augmentation |
 
-**Play `32c-24h-best`.** The others are kept as **reference points, not as second options**:
-every Phase 3 finding is measured on `gen016` and every Phase 4 number against it, `gen031` is
-the agent `lane-gen032` had to beat, and `lane-gen032` is the agent `32c-24h-best` had to beat.
-All six load into the same build — the layout hashes have not moved since `gen016`.
+**Play `split-az-32c24h`.** The other split-deck files are kept as **reference points, not as
+second options**: `split-az-fifth` is the agent `split-az-seventh` had to beat, and
+`split-az-seventh` is the agent `split-az-32c24h` had to beat. Every Phase 3 finding is measured
+on `split-az-third`, and every Phase 4 number against it. All seven files load into the same
+build — the layout hashes have not moved since `split-az-third`.
 
-⚠️ **These are three roots, not one chain.** `--init-from` matches tensors by name and shape,
-so it refuses across any two of them and each had to start from a random init:
+⚠️ **The split-deck AlphaZero files are three roots, not one chain.** `--init-from` matches
+tensors by name and shape, so it refuses across any two of them and each had to start from a
+random init:
 
 | root | trunk | why it could not warm-start from the one before |
 | --- | --- | --- |
-| `gen016 → gen022 → gen031` | flat `128 × 3` | — the first |
-| `lane-gen032` | lane `128 × 3` | the lane-equivariant architecture shares no tensor *name* with the flat one (`runs/sixth`, unshipped, which lost to gen031 0.3175) |
-| `32c-24h-best`, `32c-24h-gen039` | lane `128 × 6` | same names, wrong *shape* — six blocks against three. Taking `blocks = 6` is therefore a decision to spend the run's first generations re-learning what gen032 already knew |
-
-The numbering runs `016 → 022 → 031 → 032` for readability and **not** because each is one
-training step past the last. `32c-24h-*` breaks the pattern deliberately: it is named for the
-box that produced it, because it is the first checkpoint here that a laptop did not make.
+| `split-az-third → split-az-fourth → split-az-fifth` | flat `128 × 3` | — the first |
+| `split-az-seventh` | lane `128 × 3` | the lane-equivariant architecture shares no tensor *name* with the flat one (`runs/sixth`, unshipped, which lost to split-az-fifth 0.3175) |
+| `split-az-32c24h`, `split-az-32c24h-gen039` | lane `128 × 6` | same names, wrong *shape* — six blocks against three. Taking `blocks = 6` is therefore a decision to spend the run's first generations re-learning what split-az-seventh already knew |
 
 ---
 
-## duel52-32c-24h-best.d52nn
+## duel52-split-az-32c24h.d52nn
 
 **The strongest Duel 52 agent that exists**, and the first one a laptop did not make. It is
 `PLAN.md` item 7 — the from-scratch run on rented cores — finally run: **24 hours on 32 cores**,
 the lane-equivariant architecture at **twice the depth** of every checkpoint before it, starting
 from a random init.
 
-**What the extra depth is for.** `lane-gen032` is `128 × 3`. This is `128 × 6`, and the choice
+**What the extra depth is for.** `split-az-seventh` is `128 × 3`. This is `128 × 6`, and the choice
 of depth over width is the whole design. In the search path the input layer walks only the
 observation's ~205 non-zeros and the policy head is masked to ~21 legal logits, so **the trunk
 is the entire cost** — and a trunk's cost scales as `(B/3)·(W/128)²`. Width is the quadratic
@@ -67,7 +73,7 @@ a loop starting from noise however much capacity it has.
 **Why from scratch, when a warm start was genuinely competitive.** `--init-from` refuses a
 checkpoint whose trunk disagrees with `[net]`, so taking `blocks = 6` *means* a random init —
 and the config says plainly that at 32 cores the alternative was close: `128 × 3` warm-started
-from gen032 would have got 55% more games *and* a +167 Elo head start. The case for from
+from split-az-seventh would have got 55% more games *and* a +167 Elo head start. The case for from
 scratch is that it is the only one of the two that produces something a laptop could not have,
 which is what item 7 exists for. The result below is that case being made good.
 
@@ -119,12 +125,12 @@ checkpoint written from now on is stamped.
 
 | opponent | score | record | Elo |
 | --- | ---: | --- | ---: |
-| `lane-gen032@256` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
+| `split-az-seventh@256` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
 
 ```bash
 ./target/release/duel52 match --games 400 --seed 1 --encoding-slots 21 \
-    --a netmcts:models/duel52-32c-24h-best.d52nn@256 \
-    --b netmcts:models/duel52-split-lane-gen032.d52nn@256
+    --a netmcts:models/duel52-split-az-32c24h.d52nn@256 \
+    --b netmcts:models/duel52-split-az-seventh.d52nn@256
 ```
 
 **+190 Elo over the previous champion, from noise, in one sitting on a rented box** — against
@@ -137,15 +143,15 @@ cores *and* twice the trunk depth, so the +190 does not decompose into "depth wa
 done. What it does settle is item 7's actual question — whether rented cores produce something
 the laptop could not — and the answer is yes.
 
-⚠️ **This row and `lane-gen032`'s do not chain.** +190 over gen032, with gen032 at +167 over
-gen031, would predict +357 against gen031; that number has not been measured and should not be
+⚠️ **This row and `split-az-seventh`'s do not chain.** +190 over split-az-seventh, with split-az-seventh at +167 over
+split-az-fifth, would predict +357 against split-az-fifth; that number has not been measured and should not be
 quoted. Elo is not transitive across a game that is not. A refit of the ladder with this agent
-in it would also move every existing rating, the way adding `lane-gen032` moved gen022 and
-gen031 by +4 and +5 — see `FINDINGS.md` "The scale".
+in it would also move every existing rating, the way adding `split-az-seventh` moved split-az-fourth and
+split-az-fifth by +4 and +5 — see `FINDINGS.md` "The scale".
 
 ---
 
-## duel52-traps-32c-24h-gen063.d52nn
+## duel52-traps-az-32c24h.d52nn
 
 **The `two-blast-four-bomb` agent** (`configs/rules/two-blast-four-bomb.toml`): the 2 and the 4
 become face-down traps. A 2 killed face-down deals 1 to every enemy card in its lane, and a 4
@@ -195,12 +201,12 @@ panel rows sat at 1.000 from early on and say nothing past that point. Its `log.
 
 **Not measured yet.** No other agent plays these rules, so there is no strength number. The
 comparison it exists for is the analysis document, planned in `run-plans/2026-09-29.md`: the
-same agent against `32c-24h-best` at 4096 simulations, first under canonical rules and then
+same agent against `split-az-32c24h` at 4096 simulations, first under canonical rules and then
 under its own.
 
 ---
 
-## duel52-base-32c-24h-best.d52nn
+## duel52-base-az-32c24h.d52nn
 
 **The shared-deck agent** (`configs/rules/base.toml`): the rules as written, with one 52-card
 deck instead of the red/black split (`game_rules.md` §9). It is `train-24h-32c.toml`'s recipe
@@ -249,20 +255,84 @@ the first ten generations. Under the split deck the paired self-play corpora sit
 
 ### What it is worth
 
-**Not measured yet.** No other shipped agent plays these rules. The log's suggested next step
-is the hand-written ladder under `configs/rules/base.toml`.
+Against `base-rnad-3h`, the only other agent that plays these rules, it wins every comparison
+by a wide margin: 0.97 policy against policy, and 0.92 with both sides searching at 256
+simulations. That section has the table. There is no absolute strength number yet; the log's
+suggested next step is the hand-written ladder under `configs/rules/base.toml`.
 
 ---
 
-## duel52-split-lane-gen032.d52nn
+## duel52-base-rnad-3h.d52nn
 
-**Superseded by `32c-24h-best`, which beats it 0.7488 at equal simulations.** The first of the
+**The first R-NaD agent** (`PLAN.md` item 8), on the shared-deck rules so it can be measured
+against `base-az-32c24h`: same game, same rules stamp, same `128 × 6` lane trunk and the same
+604,005 parameters. Only the learner and the compute differ. It is a sampled policy: R-NaD
+learns a mixed strategy, so `netsample:` is how it plays, and `netpolicy:` (argmax) is a
+different agent. It has a value head, linear rather than tanh, so `netmcts:` can search with it.
+
+### How it was made
+
+```bash
+caffeinate -i .venv/bin/python -m duel52.rnad run --config configs/rnad-3h-base.toml \
+    --run-dir runs/rnad-3h-base
+```
+
+| | |
+| --- | --- |
+| Config | `configs/rnad-3h-base.toml` |
+| Started from | a **random init** |
+| Seed | `110000000` (game seeds 110,000,000–111,806,591) |
+| Rules | `base-2026-09/8e5b455c61d08e5d`, `base`, `encoding_slots = 21`, `stalemate_value = 0.0` |
+| Learner | 256 games a step, learning rate 5e-4, `entropy_schedule_size = 600`, `target_network_avg = 0.0167` |
+| Steps | **7,057**, 11 regularisation updates, 1.81M games. This file is the target network at the last step |
+| Wall clock | 3.5 h of learner time on the 12-core M6 laptop (MPS), ~1.8 s a step |
+| Network | lane-equivariant, width 128, 6 blocks, value head 128 (linear) → 604,005 parameters |
+| `obs_layout_hash` / `action_layout_hash` | `b1355a841a1fdc4a` / `5169f9461d627b39` |
+| SHA-256 | `3fc24706cff2368e8c2fd915a1602131df67282ea82357605e7ffa6035a1257b` |
+
+⚠️ **Not bit-reproducible.** It ran on the laptop's GPU, whose kernels are not deterministic. The
+run also died out of memory at step ~245, before the per-step MPS cache release existed, and
+resumed from its step-173 save, so steps 174–245 were played twice and only the second pass
+counts.
+
+### What it is worth
+
+The run's own evaluations, 1,000 games each, sampling its policy:
+
+| step | vs `random` | vs `greedy` | vs `base-az-32c24h`'s policy (argmax) |
+| ---: | ---: | ---: | ---: |
+| 300 | 0.982 | 0.370 | 0.000 |
+| 1,500 | 0.999 | 0.772 | 0.000 |
+| 3,000 | 1.000 | 0.891 | 0.000 |
+| 6,000 | 1.000 | 0.920 | 0.002 |
+| 7,057 | 1.000 | 0.929 | 0.001 |
+
+Against `base-az-32c24h`, 400 games each, seed 1, scored for this agent:
+
+| comparison | score |
+| --- | ---: |
+| policy against policy, both sampled | 0.030 ± 0.016 |
+| policy against policy, both argmax | 0.029 ± 0.016 |
+| its policy against AlphaZero at 64 / 256 simulations | 0.003 / 0.000 |
+| both searching, 64 simulations | 0.059 ± 0.023 |
+| both searching, 256 simulations | **0.084 ± 0.027** |
+
+**This compares a budget, not a learner.** It is 3.5 hours on a laptop against 24 hours on 32
+cores. What it does show: R-NaD's value head is useful, because the gap narrows when both sides
+search and narrows further with more simulations. Searching at 256 it beats `greedy` 400–0. Its
+score against `greedy` was still rising slowly at the end, from 0.89 at step 3,000 to 0.93.
+
+---
+
+## duel52-split-az-seventh.d52nn
+
+**Superseded by `split-az-32c24h`, which beats it 0.7488 at equal simulations.** The first of the
 second lineage, and the strongest agent here until the rented-core run. Two things made it, and
 only one of them is an idea about the game.
 
 **The idea: the lane symmetry is built into the architecture rather than asked for.** Duel 52
 is invariant under all six permutations of its lanes — `game_rules.md` contains no rule that
-names a lane, orders them, or tells one from another. `gen031` chased that with data
+names a lane, orders them, or tells one from another. `split-az-fifth` chased that with data
 augmentation and got most of the way (`FINDINGS.md` F4.5). This trunk runs **once per lane
 with one shared set of weights**, and the lanes exchange information only through their mean,
 so relabelling them permutes the policy exactly and leaves the value alone. A lane preference
@@ -305,40 +375,40 @@ night where the laptop previously managed ~18,000. `FINDINGS.md` F4.7.
 
 | opponent | score | record | Elo |
 | --- | ---: | --- | ---: |
-| `gen031@256` | **0.7238 ± 0.0436** | W288 L109 D3 | **+167** |
+| `split-az-fifth@256` | **0.7238 ± 0.0436** | W288 L109 D3 | **+167** |
 | `runs/sixth` best@256 (its own starting point) | 0.8700 ± 0.0328 | W347 L51 D2 | +330 |
 
-It began the run losing to `gen031` 0.3175 (−133 Elo) and finished +167 — **a +300 Elo swing
+It began the run losing to `split-az-fifth` 0.3175 (−133 Elo) and finished +167 — **a +300 Elo swing
 in one sitting**, against +189 for the whole of the first lineage across three runs.
 
 ⚠️ The two rows do not chain: +330 over its own root, with that root at −133, would predict
 +197 rather than +167. Elo is not transitive across a game that is not, and each row carries
-±35–40 Elo of its own. The `gen031` row is the one to quote because it is measured directly
+±35–40 Elo of its own. The `split-az-fifth` row is the one to quote because it is measured directly
 against the target rather than inferred through a third agent.
 
 ---
 
-## duel52-split-gen031.d52nn
+## duel52-split-az-fifth.d52nn
 
-**Superseded by `lane-gen032`, which beats it 0.7238 at equal simulations.** Produced by `configs/train-3h.toml`, and the
+**Superseded by `split-az-seventh`, which beats it 0.7238 at equal simulations.** Produced by `configs/train-3h.toml`, and the
 whole of what it changes is that **every training sample is shown under a random relabelling
 of the three lanes**. Duel 52 is invariant under all six permutations of its lanes —
 `game_rules.md` contains no rule that names a lane, orders them, or tells one from another —
 so this is five extra exactly-correct views of every position, at zero extra self-play and
-zero extra RAM. `FINDINGS.md` F4.3 is why it was worth doing: it measured gen022 spending
+zero extra RAM. `FINDINGS.md` F4.3 is why it was worth doing: it measured split-az-fourth spending
 real capacity on an arbitrary preference for lane 3.
 
 ### How it was made
 
 ```bash
 .venv/bin/python -m duel52.train run --config configs/train-3h.toml \
-    --run-dir runs/fifth --init-from models/duel52-split-gen022.d52nn
+    --run-dir runs/fifth --init-from runs/fourth/checkpoints/gen006.d52nn
 ```
 
 | | |
 | --- | --- |
 | Config | `configs/train-3h.toml` (recorded in the run dir as `train.toml.used`) |
-| Started from | `duel52-split-gen022.d52nn`, **not** a random init |
+| Started from | `split-az-fourth` (`runs/fourth/checkpoints/gen006.d52nn`), **not** a random init |
 | Seed | `4000000`, spanning seeds 4,000,000–4,012,000 |
 | Variant | `split`, `two_power = bottom`, `encoding_slots = 21` |
 | Generations | 10 played, 5 promoted; **generation 9 is this file** |
@@ -351,13 +421,13 @@ real capacity on an arbitrary preference for lane 3.
 | SHA-256 | `5b858cc8ed2b6906892b4c63fdf8768d04efdfbf335ba57e27e2d8f6700ecd7d` |
 
 **No layout hash moved.** Lane augmentation is a transform on training data and nothing else,
-so `gen016` and `gen022` still load, every existing `.d52sp` shard is still valid, and the
+so `split-az-third` and `split-az-fourth` still load, every existing `.d52sp` shard is still valid, and the
 engine plays exactly the game it played before. The file is byte-identical to
 `runs/fifth/checkpoints/gen009.d52nn` and to that run's `best.d52nn`.
 
-**Why "gen031" when the run calls it generation 9.** It is `runs/fifth`'s ninth generation and
+**Why "split-az-fifth" when the run calls it generation 9.** It is `runs/fifth`'s ninth generation and
 the 31st generation of training counting the 22 it inherited, by the same rule that named
-`gen022`: the run-local number would sort below its own predecessor on the shelf.
+`split-az-fourth`: the run-local number would sort below its own predecessor on the shelf.
 
 **The run stopped on the clock, not on a plateau.** `run.hours = 3.0` with `generations = 16`
 as the backstop; ten generations came to 2.78 h and an eleventh would not have fit. The
@@ -372,19 +442,19 @@ set; the second puts all three checkpoints on one scale:
 
 | | score (95% CI) | W–L–D | Elo |
 | --- | --- | --- | ---: |
-| `netmcts:gen031@256` vs `netmcts:gen022@256` | **0.6162 ± 0.0475** | 245–152–3 | **+82** |
-| `netmcts:gen031@256` vs `netmcts:gen016@256` | **0.7475 ± 0.0426** | 299–101–0 | **+189** |
+| `netmcts:split-az-fifth@256` vs `netmcts:split-az-fourth@256` | **0.6162 ± 0.0475** | 245–152–3 | **+82** |
+| `netmcts:split-az-fifth@256` vs `netmcts:split-az-third@256` | **0.7475 ± 0.0426** | 299–101–0 | **+189** |
 
-**+82 over gen022 is the same margin gen022 took over gen016** (0.6150 ± 0.0474, F4.1) — a
+**+82 over split-az-fourth is the same margin split-az-fourth took over split-az-third** (0.6150 ± 0.0474, F4.1) — a
 second three-hour laptop run bought as much as the second two-hour one, from a change that
 costs 0.29 ms a batch rather than more compute. The two steps are consistent end to end:
-81 + 82 = +163 against the +189 measured directly against gen016, which sits inside that
+81 + 82 = +163 against the +189 measured directly against split-az-third, which sits inside that
 row's own +151 to +230 interval.
 
 Head to head, 200 games each, `--seed 1`, with the two earlier checkpoints' figures from
 their own sections:
 
-| Agent | Opponent | gen031 | gen022 | gen016 |
+| Agent | Opponent | split-az-fifth | split-az-fourth | split-az-third |
 | --- | --- | --- | --- | --- |
 | `netpolicy` (no search) | `random` | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
 | `netpolicy` (no search) | `greedy` | **0.9900** ± 0.0138 | 0.9800 ± 0.0194 | 0.9400 ± 0.0329 |
@@ -394,7 +464,7 @@ their own sections:
 ⚠️ **Three of those four rows are now saturated and measure nothing.** 200–0 against
 `ismcts:800` is the top of the hand-written ladder returning zero information about this
 agent, which is why the ladder was not re-run for it — `PLAN.md` §4.7 retired that table at
-gen022 and this is the confirmation. Only the `netpolicy`-vs-`greedy` row still moves, and it
+split-az-fourth and this is the confirmation. Only the `netpolicy`-vs-`greedy` row still moves, and it
 is worth reading because neither side searches: the policy head alone went 0.940 → 0.980 →
 0.990 across the three checkpoints.
 
@@ -404,20 +474,20 @@ is worth reading because neither side searches: the policy head alone went 0.940
 seeds, 128 (seed, opening rank) pairs — the metric `FINDINGS.md` F4.3 defined, which needs no
 opponent and takes two seconds:
 
-| 128 pairs | gen016 | gen022 | **gen031** | equivariant |
+| 128 pairs | split-az-third | split-az-fourth | **split-az-fifth** | equivariant |
 |---|---:|---:|---:|---:|
 | opening prior on lane 1 / 2 / 3 | .317 / .328 / .354 | .320 / .277 / **.403** | **.328 / .331 / .341** | .333 each |
 | value-head spread at node 2 (median) | 0.068 | 0.068 | **0.034** | 0 |
 | policy TV between lane pairs (median) | 0.133 | 0.152 | **0.039** | 0 |
 | top second action agrees across all three lanes | 24/128 | 82/128 | **114/128** | 128/128 |
 
-Every row moves the right way and none of the earlier drift survives: gen022's opening bias
+Every row moves the right way and none of the earlier drift survives: split-az-fourth's opening bias
 toward lane 3 (which held in 24 of 24 seeds) is gone, and the policy distance between two
 positions that are exact relabellings of each other fell by a factor of four.
 
-**And it is not merely a flatter policy**, which is the confound F4.3 flagged when gen016's
-smaller TV turned out to be partly that. Scored on the same 10,240 positions, gen031 is if
-anything the *sharper* net — median top prior 0.384 against gen022's 0.380 and gen016's
+**And it is not merely a flatter policy**, which is the confound F4.3 flagged when split-az-third's
+smaller TV turned out to be partly that. Scored on the same 10,240 positions, split-az-fifth is if
+anything the *sharper* net — median top prior 0.384 against split-az-fourth's 0.380 and split-az-third's
 0.320, mean policy entropy 1.714 nats against 1.730 and 1.865.
 
 **The defect's price in nats is almost entirely paid off.** F4.3's last table, re-run
@@ -427,16 +497,16 @@ equivariant network scores the same on both, because the relabelling is exact:
 
 | scored on the same shard | Δ policy loss | Δ value MSE |
 | --- | ---: | ---: |
-| gen016 | 0.191 | 0.010 |
-| gen022 | 0.195 | 0.069 |
-| **gen031** | **0.016** | **0.011** |
+| split-az-third | 0.191 | 0.010 |
+| split-az-fourth | 0.195 | 0.069 |
+| **split-az-fifth** | **0.016** | **0.011** |
 
-gen022 paid 0.195 nats to be shown the same position under different lane labels; gen031 pays
-0.016. (The gen022 row reproduces F4.3's published 0.194 / 0.066 to within the RNG path.)
+split-az-fourth paid 0.195 nats to be shown the same position under different lane labels; split-az-fifth pays
+0.016. (The split-az-fourth row reproduces F4.3's published 0.194 / 0.066 to within the RNG path.)
 
-Behaviourally, over the 400 games against gen022:
+Behaviourally, over the 400 games against split-az-fourth:
 
-| | gen031 | gen022 |
+| | split-az-fifth | split-az-fourth |
 | --- | ---: | ---: |
 | cards in hand when lanes unlock | **6.95** | 6.52 |
 | …in games won vs lost | 7.35 vs 6.28, gap **+1.07 ± 0.20** | 7.26 vs 6.05, gap +1.21 ± 0.22 |
@@ -449,14 +519,14 @@ hoard-predicts-win gap clears its own interval for a third independent net.
 **The held-out value head improved, and that was the second thing being tested.** The run's
 fixed holdout (8,000 samples carved off generation 1's shard, never trained on, never
 augmented) fell 0.6355 → 0.5907 over nine generations, monotonically after generation 4.
-⚠️ That number is **not** comparable to gen022's 0.655: each run carves its holdout from its
+⚠️ That number is **not** comparable to split-az-fourth's 0.655: each run carves its holdout from its
 own generation-1 self-play, so the two are scored on different positions. The within-run fall
 is what is comparable, and `runs/fourth`'s was 0.870 → 0.655.
 
 ### Known limits
 
 - **It has beaten a human, and the series is a pilot rather than a measurement.** Updated
-  2026-09-06: the owner's record against gen016 was 0–5, unrecorded. Against this checkpoint
+  2026-09-06: the owner's record against split-az-third was 0–5, unrecorded. Against this checkpoint
   the recorded games are 1–1 at 8192 simulations and one loss at 128, so the owner leads 2–1.
   Five recorded games in total across three budgets on unpaired seeds. The six-seed paired
   rematch at one budget is the open item; `PLAN.md` item 1.
@@ -465,7 +535,7 @@ is what is comparable, and `runs/fourth`'s was 0.870 → 0.655.
   nothing here divides them. Claiming "lane augmentation is worth +82 Elo" would be reading
   more than was measured — the honest claim is that the mechanism moved (the table above) and
   the strength moved (the head-to-head), in one run that did both.
-- **The trunk is still 128 × 3**, inherited from gen022 by the warm start, and a warm start
+- **The trunk is still 128 × 3**, inherited from split-az-fourth by the warm start, and a warm start
   cannot change the shape of the network it inherits. `PLAN.md` §4.2 change 4 still wants six
   blocks and still needs the from-scratch run in `configs/train-big.toml`.
 - **Trained only on `split`**, like both predecessors: the observation layout is per-variant
@@ -477,10 +547,13 @@ is what is comparable, and `runs/fourth`'s was 0.870 → 0.655.
 
 ---
 
-## duel52-split-gen022.d52nn
+## split-az-fourth — not shipped
 
-**Superseded by `gen031`, and kept as the frozen Phase 4 reference** — the incumbent every
-number in this file's top section is measured against, in the same role `gen016` played for
+**Not in `models/`.** It is `runs/fourth/checkpoints/gen006.d52nn` (byte-identical to that run's
+`best.d52nn`); use that path wherever an agent is named.
+
+**Superseded by `split-az-fifth`, and the frozen Phase 4 reference** — the incumbent every
+number in this file's top section is measured against, in the same role `split-az-third` played for
 it. Produced by `configs/train-2h.toml` on the same laptop as its own predecessor, and the
 whole of what it changed was the *teacher*: self-play
 generates its policy targets at **256 simulations rather than 64**. `FINDINGS.md` F3.8 is why
@@ -492,13 +565,13 @@ was capped, and this is the cap coming off.
 
 ```bash
 .venv/bin/python -m duel52.train run --config configs/train-2h.toml \
-    --run-dir runs/fourth --init-from models/duel52-split-gen016.d52nn
+    --run-dir runs/fourth --init-from runs/third/checkpoints/gen016.d52nn
 ```
 
 | | |
 | --- | --- |
 | Config | `configs/train-2h.toml` (recorded in the run dir; generations 2–8 under `train.toml.used.from-gen002`) |
-| Started from | `duel52-split-gen016.d52nn`, **not** a random init |
+| Started from | `split-az-third` (`runs/third/checkpoints/gen016.d52nn`), **not** a random init |
 | Seed | `3000000`, spanning seeds 3,000,000–3,009,600 |
 | Variant | `split`, `two_power = bottom`, `encoding_slots = 21` |
 | Generations | 8 played, 3 promoted; **generation 6 is this file** |
@@ -510,12 +583,12 @@ was capped, and this is the cap coming off.
 | `action_layout_hash` | `5169f9461d627b39` |
 | SHA-256 | `3d499accba3b3af8c86ac2b09c0ac9f90abc2bcfb059f46f8a0b8567ef184bce` |
 
-**Why "gen022" when the run calls it generation 6.** It is `runs/fourth`'s sixth generation,
+**Why "split-az-fourth" when the run calls it generation 6.** It is `runs/fourth`'s sixth generation,
 and the 22nd generation of training counting the 16 it inherited. The run number would sort
 below its own predecessor on the shelf, which is the one thing a filename here has to get
 right. The file is byte-identical to `runs/fourth/checkpoints/gen006.d52nn`.
 
-**The trunk is 128 × 3, the same as gen016, and that is a consequence rather than a choice.**
+**The trunk is 128 × 3, the same as split-az-third, and that is a consequence rather than a choice.**
 A warm start cannot change the shape of the network it inherits. `PLAN.md` §4.2 change 4 wants
 six blocks; that needs a from-scratch run, which is what `configs/train-big.toml` is for.
 
@@ -525,7 +598,7 @@ Against the checkpoint it was trained from, at **equal simulations**, 400 games,
 
 | | score (95% CI) | W–L–D | Elo |
 | --- | --- | --- | ---: |
-| `netmcts:gen022@256` vs `netmcts:gen016@256` | **0.6150 ± 0.0474** | 244–152–4 | **+81** |
+| `netmcts:split-az-fourth@256` vs `netmcts:split-az-third@256` | **0.6150 ± 0.0474** | 244–152–4 | **+81** |
 
 That is the honest headline, and it is worth more than the ladder row below because both
 sides of it are real agents searching the same amount. On the frozen ladder, 400 games per
@@ -533,7 +606,7 @@ pairing, seeds from 1 (`FINDINGS.md` F4.2):
 
 | agent | Elo | ± | vs. anchor |
 |---|---:|---:|---:|
-| **`netmcts:gen022@256`** | **+1788** | 58 | 1.000 |
+| **`netmcts:split-az-fourth@256`** | **+1788** | 58 | 1.000 |
 | `ismcts:800` | +1052 | 15 | 0.998 |
 | `flatmc:600` | +900 | 13 | 0.994 |
 | `greedy` | +615 | 13 | 0.972 |
@@ -542,26 +615,26 @@ pairing, seeds from 1 (`FINDINGS.md` F4.2):
 
 ```bash
 ./target/release/duel52 ladder --games 400 --markdown --variant split --encoding-slots 21 \
-    --agents random,greedy,flatmc:600,pimc:8x1,ismcts:800,netmcts:models/duel52-split-gen022.d52nn@256
+    --agents random,greedy,flatmc:600,pimc:8x1,ismcts:800,netmcts:runs/fourth/checkpoints/gen006.d52nn@256
 ```
 
-Head to head, 200 games each, `--seed 1`, scores for this checkpoint's side, with gen016's
+Head to head, 200 games each, `--seed 1`, scores for this checkpoint's side, with split-az-third's
 figures from its own section for comparison:
 
-| Agent | Opponent | gen022 | gen016 |
+| Agent | Opponent | split-az-fourth | split-az-third |
 | --- | --- | --- | --- |
 | `netpolicy` (no search) | `random` | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
 | `netpolicy` (no search) | `greedy` | **0.9800** ± 0.0194 | 0.9400 ± 0.0329 |
 | `netmcts` | `greedy` | **1.0000** ± 0.0000 | 0.9675 ± 0.0241 |
 | `netmcts` | `ismcts:800` | **0.9900** ± 0.0138 | 0.9300 ± 0.0354 |
 
-⚠️ The two `netmcts` rows are **not** a like-for-like comparison: gen022 searches 256 and
-gen016 searched 64. The `netpolicy` rows are, because neither searches at all — and there the
+⚠️ The two `netmcts` rows are **not** a like-for-like comparison: split-az-fourth searches 256 and
+split-az-third searched 64. The `netpolicy` rows are, because neither searches at all — and there the
 policy head alone went 0.940 → 0.980 against `greedy`, which is the network improving rather
 than the budget. Against `ismcts:800` it arrives at the endgame holding **8.36** cards to
 `ismcts`'s 0.85, and has a turn with nothing useful to do **0.00** times a game against 2.40.
 
-⚠️ **This is +1788 against gen016's +1476 and the difference is not +312.** Bradley–Terry pins
+⚠️ **This is +1788 against split-az-third's +1476 and the difference is not +312.** Bradley–Terry pins
 `random` at 0 and fits the rest to the whole graph, so pulling the top agent away stretches
 everything below it — every hand-written rung moved up between the two tables without a line
 of code changing. Ratings compare *within* one fit, never across two. Measured over the rungs
@@ -570,9 +643,9 @@ search budget rather than better weights. F4.2 has the full reconciliation.
 
 ### What it does differently
 
-400 games against gen016, both at 256 simulations:
+400 games against split-az-third, both at 256 simulations:
 
-| | gen022 | gen016 |
+| | split-az-fourth | split-az-third |
 | --- | ---: | ---: |
 | cards in hand when lanes unlock | **6.87** | 6.41 |
 | …in games won vs lost | 7.25 vs 6.30, gap **+0.94 ± 0.23** | 7.07 vs 5.98, gap +1.09 ± 0.25 |
@@ -586,9 +659,9 @@ than one.
 ### Known limits
 
 - **It has beaten a human.** Updated 2026-09-06: two recorded games against the owner at 4096
-  simulations, both wins for this checkpoint, in `games/owner-vs-gen006.jsonl`. The owner's
-  record against gen016 was 0–5, unrecorded. Two games is not a series.
-- **The value head is still the weak half.** It scores 0.655 held-out where gen016 scored
+  simulations, both wins for this checkpoint, in `games/owner-vs-split-az-fourth.jsonl`. The owner's
+  record against split-az-third was 0–5, unrecorded. Two games is not a series.
+- **The value head is still the weak half.** It scores 0.655 held-out where split-az-third scored
   0.774 — a real improvement, and still only about a third of outcome variance explained on a
   ±1 target. `FINDINGS.md` F4.1.
 - **Trained only on `split`**, like its predecessor: the observation layout is per-variant and
@@ -599,9 +672,12 @@ than one.
 
 ---
 
-## duel52-split-gen016.d52nn
+## split-az-third — not shipped
 
-**Superseded by `gen022`, and kept deliberately.** Every Phase 3 finding is measured on this
+**Not in `models/`.** It is `runs/third/checkpoints/gen016.d52nn` (byte-identical to that run's
+`best.d52nn`); use that path wherever an agent is named.
+
+**Superseded by `split-az-fourth`, and still the reference.** Every Phase 3 finding is measured on this
 checkpoint, and it is the frozen opponent the Phase 4 run is scored against — so it is a
 fixed reference point rather than a second thing to play.
 
@@ -648,7 +724,7 @@ games before it replaces it. Thirteen of nineteen candidates passed. Generations
 19 all failed (0.503, 0.543, 0.528 — every one inside its own ±0.069 confidence interval of
 even), which is three consecutive refusals and ends the run by design.
 
-So gen016 is not "where we stopped", it is where measurable improvement stopped under this
+So split-az-third is not "where we stopped", it is where measurable improvement stopped under this
 config. Policy loss kept falling afterwards (2.02 → 1.94) without the resulting player being
 any better, which is the shape of a run that has run out of the thing it was learning from —
 64 simulations of search do not produce targets a 949k-parameter net cannot already fit.
@@ -668,7 +744,7 @@ On the ladder, 200 games per pairing, seeds from 1:
 
 ```bash
 ./target/release/duel52 ladder --games 200 --markdown --variant split --encoding-slots 21 \
-    --agents random,greedy,flatmc:600,pimc:8x1,ismcts:800,netmcts:models/duel52-split-gen016.d52nn@64
+    --agents random,greedy,flatmc:600,pimc:8x1,ismcts:800,netmcts:runs/third/checkpoints/gen016.d52nn@64
 ```
 
 **+495 Elo clear of the previous best**, on one twelfth its simulation budget. Two cautions
@@ -701,7 +777,7 @@ Scores are for the checkpoint's side; 0.5 is even. 200 games each, `--seed 1`, v
 | `netmcts@64` | `ismcts:800` | **0.9300** ± 0.0354 | 186–14–0 |
 
 ```bash
-./target/release/duel52 match --a netmcts:models/duel52-split-gen016.d52nn@64 \
+./target/release/duel52 match --a netmcts:runs/third/checkpoints/gen016.d52nn@64 \
     --b ismcts:800 --games 200 --seed 1 --encoding-slots 21
 ```
 

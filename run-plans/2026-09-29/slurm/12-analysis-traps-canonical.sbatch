@@ -1,10 +1,10 @@
 #!/bin/bash
-# Item 1b, part 1: the mod-traps agent (traps-32c-24h-gen063) playing itself at 4096 sims under
+# Item 1b, part 1: the mod-traps agent (traps-az-32c24h) playing itself at 4096 sims under
 # the CANONICAL rules. This is the cross-ruleset control column.
 #
 # It was trained on two-blast-four-bomb, so `analyze` refuses it under canonical rules
 # without --allow-cross-ruleset. With the flag, meta.json records `cross_ruleset` and the
-# document flags the column. Same trunk as 32c-24h-best, so the same estimate: ~27 h for 6,144.
+# document flags the column. Same trunk as split-az-32c24h, so the same estimate: ~27 h for 6,144.
 #
 # Resumable: finished chunks are skipped. If the time limit hits, resubmit unchanged.
 #
@@ -27,7 +27,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 
 exec .venv/bin/python -m duel52.analysis \
     --dataset split-4096 \
-    --agents netmcts:models/duel52-traps-32c-24h-gen063.d52nn@4096 \
+    --agents netmcts:models/duel52-traps-az-32c24h.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
     --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES" --allow-cross-ruleset

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Item 1b, part 2: the mod-traps agent (traps-32c-24h-gen063) playing itself at 4096 sims
+# Item 1b, part 2: the mod-traps agent (traps-az-32c24h) playing itself at 4096 sims
 # under its OWN rules (two-blast-four-bomb). No cross-ruleset flag, since this is the game it
 # was trained on. ~29 h for 6,144, as for job 13.
 #
@@ -23,7 +23,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 exec .venv/bin/python -m duel52.analysis \
     --config configs/rules/two-blast-four-bomb.toml \
     --dataset two-blast-four-bomb-4096 \
-    --agents netmcts:models/duel52-traps-32c-24h-gen063.d52nn@4096 \
+    --agents netmcts:models/duel52-traps-az-32c24h.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
     --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES"

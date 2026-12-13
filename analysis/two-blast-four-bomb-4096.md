@@ -1,16 +1,16 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 22:14 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-4096.html`](two-blast-four-bomb-4096.html)
+Generated 2026-12-11 01:43 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-4096.html`](two-blast-four-bomb-4096.html)
 
 - **variant** — split
 - **ruleset** — two-blast-four-bomb/e108e420b08c8675
-- **trained on other rules** — ⚠️ 32c-24h-best@4096 (trained on `unstamped`) — a control, not a same-rules result
+- **trained on other rules** — ⚠️ split-az-32c24h@4096 (trained on `unstamped`) — a control, not a same-rules result
 - **the 2's power** — bottom
 - **lanes** — 3, 2 to win
 - **hand size** — 5
 - **stalemate** — 20 quiet turns
 - **deal seeds** — 1–3072
-- **models** — traps-32c-24h-gen063@4096, 32c-24h-best@4096
+- **models** — traps-az-32c24h@4096, split-az-32c24h@4096
 - **games per model** — 6,144, 6,144
 
 Every agent plays **itself**. Intervals are 95% and clustered on the deal, since both games of a colour-paired deal hold the same cards. Turn numbers are the player's own turns, 1-based.
@@ -37,8 +37,8 @@ One agent per column, each playing **itself**. Every corpus in this document was
 
 | model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | netmcts:models/duel52-traps-32c-24h-gen063.d52nn@4096 | two-blast-four-bomb/e108e420b08c8675 | 6,144 | 3,072 | 6 | 255,168 | 0.057 | 29.94 h |
-| 32c-24h-best@4096 | netmcts:models/duel52-32c-24h-best.d52nn@4096 | ⚠️ unstamped | 6,144 | 3,072 | 6 | 252,882 | 0.051 | 33.26 h |
+| traps-az-32c24h@4096 | netmcts:models/duel52-traps-az-32c24h.d52nn@4096 | two-blast-four-bomb/e108e420b08c8675 | 6,144 | 3,072 | 6 | 255,168 | 0.057 | 29.94 h |
+| split-az-32c24h@4096 | netmcts:models/duel52-split-az-32c24h.d52nn@4096 | ⚠️ unstamped | 6,144 | 3,072 | 6 | 252,882 | 0.051 | 33.26 h |
 
 ## First vs second player
 
@@ -46,8 +46,8 @@ The score of whoever moved first, pooled over both halves of every colour-paired
 
 | model | first-player score | P0 wins | P1 wins | draws | draw rate | separated from 0.500 |
 |---|---:|---:|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 0.4836 ± 0.0134 | 2,948 | 3,150 | 46 | 0.75% | yes |
-| 32c-24h-best@4096 | 0.4902 ± 0.0136 | 2,996 | 3,116 | 32 | 0.52% | no |
+| traps-az-32c24h@4096 | 0.4836 ± 0.0134 | 2,948 | 3,150 | 46 | 0.75% | yes |
+| split-az-32c24h@4096 | 0.4902 ± 0.0136 | 2,996 | 3,116 | 32 | 0.52% | no |
 
 *The figure is in [`two-blast-four-bomb-4096.html`](two-blast-four-bomb-4096.html#first-vs-second-player).*
 
@@ -57,8 +57,8 @@ Turns here are the game's, not one player's: a game of 42 turns is 21 each. The 
 
 | model | mean turns | median | p10 – p90 | draw rate | stalemate / mutual / cap | reached unlock | mean unlock turn |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 45.9 | 46 | 41 – 50 | 0.75% | 0 / 46 / 0 | 100.0% | 13.0 |
-| 32c-24h-best@4096 | 47.1 | 48 | 42 – 51 | 0.52% | 0 / 32 / 0 | 100.0% | 13.0 |
+| traps-az-32c24h@4096 | 45.9 | 46 | 41 – 50 | 0.75% | 0 / 46 / 0 | 100.0% | 13.0 |
+| split-az-32c24h@4096 | 47.1 | 48 | 42 – 51 | 0.52% | 0 / 32 / 0 | 100.0% | 13.0 |
 
 ## Average card play turn
 
@@ -66,10 +66,10 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 | model | mean play turn | cards |
 |---|---:|---:|
-| traps-32c-24h-gen063@4096 | 10.049 ± 0.025 | 218,304 |
-| 32c-24h-best@4096 | 10.339 ± 0.026 | 216,018 |
+| traps-az-32c24h@4096 | 10.049 ± 0.025 | 218,304 |
+| split-az-32c24h@4096 | 10.339 ± 0.026 | 216,018 |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 8.07 ± 0.12 | 16,866 | 7.12 ± 0.10 | 16,951 |
 | 2 | Blast | 10.79 ± 0.13 | 16,801 | 9.39 ± 0.14 | 16,596 |
@@ -93,10 +93,10 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 10.82 ± 0.03 | 178,857 | 10.65 ± 0.02 |
-| 32c-24h-best@4096 | 10.96 ± 0.03 | 184,999 | 10.73 ± 0.03 |
+| traps-az-32c24h@4096 | 10.82 ± 0.03 | 178,857 | 10.65 ± 0.02 |
+| split-az-32c24h@4096 | 10.96 ± 0.03 | 184,999 | 10.73 ± 0.03 |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 8.08 ± 0.12 | 16,440 | 7.33 ± 0.10 | 16,109 |
 | 2 | Blast | 15.10 ± 0.19 | 7,096 | 10.47 ± 0.16 | 12,352 |
@@ -114,7 +114,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Flips the owner chose, played cards only.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 8.08 ± 0.12 | 7.31 ± 0.10 |
 | 2 | Blast | 14.61 ± 0.17 | 9.72 ± 0.14 |
@@ -132,7 +132,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Any cause — chosen, cascaded, or sprung.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 15.62 ± 0.10 | 15.57 ± 0.10 |
 | 2 | Blast | 15.80 ± 0.11 | 15.66 ± 0.10 |
@@ -162,10 +162,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean turns face-down (among flipped) | never flipped | mean turns to exit (all cards) |
 |---|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 0.65 ± 0.01 | 10.1% | 0.79 ± 0.01 |
-| 32c-24h-best@4096 | 0.59 ± 0.01 | 4.8% | 0.66 ± 0.01 |
+| traps-az-32c24h@4096 | 0.65 ± 0.01 | 10.1% | 0.79 ± 0.01 |
+| split-az-32c24h@4096 | 0.59 ± 0.01 | 4.8% | 0.66 ± 0.01 |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.09 ± 0.01 | 16,723 | 0.20 ± 0.01 | 16,879 |
 | 2 | Blast | 2.37 ± 0.07 | 8,203 | 0.69 ± 0.03 | 14,791 |
@@ -183,7 +183,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Turns face-down before being flipped, by rank.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.008 ± 0.001 | 0.004 ± 0.001 |
 | 2 | Blast | 0.512 ± 0.008 | 0.109 ± 0.005 |
@@ -201,7 +201,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Share of played cards of each rank never turned face-up.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.10 ± 0.01 | 0.20 ± 0.01 |
 | 2 | Blast | 2.23 ± 0.05 | 0.78 ± 0.03 |
@@ -227,10 +227,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean hand at unlock | median | score of the larger hand | games | tied |
 |---|---:|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 5.80 ± 0.02 | 6 | 0.6929 ± 0.0135 | 4,620 | 24.8% |
-| 32c-24h-best@4096 | 6.22 ± 0.02 | 6 | 0.6933 ± 0.0136 | 4,664 | 24.1% |
+| traps-az-32c24h@4096 | 5.80 ± 0.02 | 6 | 0.6929 ± 0.0135 | 4,620 | 24.8% |
+| split-az-32c24h@4096 | 6.22 ± 0.02 | 6 | 0.6933 ± 0.0136 | 4,664 | 24.1% |
 
-| margin | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| margin | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---:|---:|
 | +1 | 0.6270 ± 0.0190 | 0.6143 ± 0.0194 |
 | +2 | 0.7165 ± 0.0243 | 0.7514 ± 0.0230 |
@@ -247,7 +247,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 **Read the exclusive table.** It is the score of the games where you held the card and your opponent did not. The inclusive one pools in the games where both held it, and those contribute a win and a loss in symmetric pairs — they pull every rank toward 0.500 without saying anything about the card.
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5153 ± 0.0193 | 3,016 | 0.5308 ± 0.0194 | 3,016 |
 | 2 | Blast | 0.4959 ± 0.0195 | 2,954 | 0.4714 ± 0.0194 | 2,954 |
@@ -265,7 +265,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 *Score when you hold this rank and the opponent does not.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.5090 ± 0.0114 | 0.5182 ± 0.0115 |
 | 2 | Blast | 0.4976 ± 0.0114 | 0.4833 ± 0.0113 |
@@ -291,7 +291,7 @@ The same two estimators, on the hand held when the last pile emptied. Restricted
 
 The second table is the one to trust. Holding a particular rank at the unlock is partly just holding *more cards*, and the section above shows that is worth something on its own; **adjusted** subtracts the mean score at the same hand size, leaving what is associated with the card rather than with the size of the hand it sits in. It is a difference from 0, not a win rate: `+0.02` is two points of win probability above an average hand of that size.
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5332 ± 0.0222 | 2,078 | 0.5128 ± 0.0264 | 1,527 |
 | 2 | Blast | 0.5572 ± 0.0189 | 2,939 | 0.5690 ± 0.0191 | 2,884 |
@@ -309,7 +309,7 @@ The second table is the one to trust. Holding a particular rank at the unlock is
 
 *Score when you hold this rank at the unlock and the opponent does not.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | +0.0141 ± 0.0211 | -0.0199 ± 0.0251 |
 | 2 | Blast | +0.0063 ± 0.0183 | +0.0269 ± 0.0179 |
@@ -335,10 +335,10 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 | model | pairs declared per player-game | per game (both sides) | player-games with a pair | cards that were ever paired |
 |---|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 0.132 ± 0.007 | 0.26 | 12.3% | 1.3% |
-| 32c-24h-best@4096 | 0.146 ± 0.007 | 0.29 | 13.6% | 1.4% |
+| traps-az-32c24h@4096 | 0.132 ± 0.007 | 0.26 | 12.3% | 1.3% |
+| split-az-32c24h@4096 | 0.146 ± 0.007 | 0.29 | 13.6% | 1.4% |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.005 ± 0.001 | 19,726 | 0.009 ± 0.002 | 19,811 |
 | 2 | Blast | 0.006 ± 0.002 | 19,565 | 0.011 ± 0.002 | 19,360 |
@@ -356,7 +356,7 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 *Share of the cards of each rank that entered play and were ever a member of a declared pair. The rate that is comparable across ranks.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.004 ± 0.001 | 0.007 ± 0.002 |
 | 2 | Blast | 0.005 ± 0.001 | 0.008 ± 0.002 |
@@ -382,10 +382,10 @@ Every card that entered play and was killed, split by which side it was showing 
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 33.07 | 79.6% | 0.8480 ± 0.0018 | 0.1520 |
-| 32c-24h-best@4096 | 33.23 | 80.7% | 0.9118 ± 0.0015 | 0.0882 |
+| traps-az-32c24h@4096 | 33.07 | 79.6% | 0.8480 ± 0.0018 | 0.1520 |
+| split-az-32c24h@4096 | 33.23 | 80.7% | 0.9118 ± 0.0015 | 0.0882 |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.971 ± 0.003 | 17,227 | 0.976 ± 0.002 | 17,699 |
 | 2 | Blast | 0.458 ± 0.008 | 15,667 | 0.876 ± 0.006 | 15,541 |
@@ -403,7 +403,7 @@ Every card that entered play and was killed, split by which side it was showing 
 
 *Of the cards of this rank that died, the share that were face-up at the time.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.873 ± 0.005 | 0.893 ± 0.005 |
 | 2 | Blast | 0.801 ± 0.006 | 0.803 ± 0.006 |
@@ -429,10 +429,10 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 | model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
 |---|---:|---:|---:|---:|---:|
-| traps-32c-24h-gen063@4096 | 0.819 | 0.051 | 0.117 | 0.013 | 0.870 |
-| 32c-24h-best@4096 | 0.856 | 0.067 | 0.061 | 0.015 | 0.924 |
+| traps-az-32c24h@4096 | 0.819 | 0.051 | 0.117 | 0.013 | 0.870 |
+| split-az-32c24h@4096 | 0.856 | 0.067 | 0.061 | 0.015 | 0.924 |
 
-| rank | power | traps-32c-24h-gen063@4096 | n | 32c-24h-best@4096 | n |
+| rank | power | traps-az-32c24h@4096 | n | split-az-32c24h@4096 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.992 ± 0.001 | 16,866 | 0.996 ± 0.001 | 16,951 |
 | 2 | Blast | 0.488 ± 0.008 | 16,801 | 0.891 ± 0.005 | 16,596 |
@@ -450,7 +450,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 *Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | 0.006 ± 0.001 | 0.004 ± 0.001 |
 | 2 | Blast | 0.480 ± 0.008 | 0.094 ± 0.005 |
@@ -480,7 +480,7 @@ Two answers to the same question, by different routes, and they are worth readin
 
 The *dealt* table is the one with an identification argument behind it: the opening hand is dealt at random, so how many of a rank you were dealt is randomly assigned and its coefficient is a causal effect rather than a correlation. The *unlock* table is what you were still holding, which you chose, and it is descriptive.
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | +2.20 ± 0.03 | +1.22 ± 0.04 |
 | 2 | Blast | -1.08 ± 0.03 | -2.59 ± 0.02 |
@@ -498,7 +498,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 *`duel52 card-value`: holding the position fixed, what is this card worth in hand rather than an average card, in win-probability points? Each column is that checkpoint's own value head.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | +1.39 ± 1.52 | +1.92 ± 1.53 |
 | 2 | Blast | -0.30 ± 1.49 | -2.45 ± 1.53 |
@@ -516,7 +516,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 ***Dealt.** A logistic fit of the result on how many more of each rank you were dealt than your opponent, relative to an average card, in win-probability points. The opening hand is dealt at random, so this is a randomised comparison rather than a correlation — it is the closest thing here to an experiment.*
 
-| rank | power | traps-32c-24h-gen063@4096 | 32c-24h-best@4096 |
+| rank | power | traps-az-32c24h@4096 | split-az-32c24h@4096 |
 |---|---|---:|---:|
 | A | Action | +2.05 ± 1.98 | -0.32 ± 2.42 |
 | 2 | Blast | -3.07 ± 1.62 | +0.51 ± 1.67 |

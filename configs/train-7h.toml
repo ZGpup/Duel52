@@ -15,7 +15,7 @@
 # **It is a warm start, and that pins the trunk.** `--init-from` refuses a checkpoint whose
 # trunk disagrees with `[net]`, so this run is `lane 128 x 3` because `runs/sixth` is. That is
 # a real constraint rather than a preference: batching has made `blocks = 6` affordable on
-# this laptop for the first time (it used to cost 0.25x gen031's throughput), but taking it
+# this laptop for the first time (it used to cost 0.25x split-az-fifth's throughput), but taking it
 # would mean starting from scratch and throwing away runs/sixth's 13 generations. Deeper is
 # the *next* experiment, not this one.
 #
@@ -26,7 +26,7 @@
 #   1. The gate score per generation, and how many promotions happen. A run that promotes
 #      nearly every generation is under-trained per generation; one that promotes almost
 #      never has hit its learning rate or its data.
-#   2. The `netmcts:gen031@64` panel column. runs/sixth was from scratch and never approached
+#   2. The `netmcts:split-az-fifth@64` panel column. runs/sixth was from scratch and never approached
 #      it; this run starts from runs/sixth's best and has ~5x the training data, so this is
 #      the first time that column is a real progress chart rather than a formality.
 #   3. The held-out value MSE. ⚠️ Unlike runs/sixth's, this one is **meaningful**: F4.6
@@ -38,13 +38,13 @@
 # **The gap this run is trying to close, measured before it started.** 200 games, equal
 # simulations, 2026-09-09:
 #
-#   netmcts:runs/sixth/checkpoints/best.d52nn@256  vs  netmcts:gen031@256   0.3175 +/- 0.064
+#   netmcts:runs/sixth/checkpoints/best.d52nn@256  vs  netmcts:split-az-fifth@256   0.3175 +/- 0.064
 #
 # That is about **-133 Elo**. Ambitious for one sitting and not absurd: F4.1 and F4.5 were
 # +81 and +82 each, in two and three hours, and this run has seven hours at ~5x the games per
-# generation. Beating gen031 is the target; closing most of 133 Elo is the realistic result.
+# generation. Beating split-az-fifth is the target; closing most of 133 Elo is the realistic result.
 #
-# ⚠️ The panel's gen031 row is at **@64**, so it will read well above 0.3175 and is a slope,
+# ⚠️ The panel's split-az-fifth row is at **@64**, so it will read well above 0.3175 and is a slope,
 # not the answer. The answer is the equal-simulation match at the bottom of this comment.
 #
 # And the number that settles it, after the run, at equal simulations:
@@ -154,8 +154,8 @@ sims = 256
 
 # `random` and `greedy` will saturate on the first generation — this run starts from a net
 # that already beats both — so they cost `reference_games_saturated` from generation 2 and
-# serve only as a cliff detector. The row that carries information is gen031.
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen031.d52nn@64"]
+# serve only as a cliff detector. The row that carries information is split-az-fifth.
+reference = ["random", "greedy", "netmcts:models/duel52-split-az-fifth.d52nn@64"]
 reference_games = 100
 reference_games_saturated = 40
 reference_saturated_at = 0.99
@@ -165,13 +165,13 @@ reference_saturated_at = 0.99
 # to each row's high-water mark with no confidence interval, so a row that is *not* climbing
 # refuses often, and five consecutive refusals end the run.
 #
-#   trajectory of the gen031@64 row     tol 0.05                tol 0.10
+#   trajectory of the split-az-fifth@64 row     tol 0.05                tol 0.10
 #   rising, 0.30 → 0.50                17.7% of gens,  6.0%     1.0%, 0.0%
 #   nearly flat mid-range at 0.50      29.2% of gens, 20.5%     2.5%, 0.1%
 #
 # The second number is the chance of five in a row. **This run sits exactly on the dangerous
 # line**: measured 2026-09-09, `runs/sixth/checkpoints/best.d52nn` scores 0.3175 +/- 0.064
-# against gen031 at equal simulations over 200 games, so its @64 row starts mid-range and
+# against split-az-fifth at equal simulations over 200 games, so its @64 row starts mid-range and
 # climbs slowly — a 20% chance of the panel killing a seven-hour run at 0.05. runs/sixth
 # survived only because its row climbed the whole way, and even then it came within 0.03 and
 # 0.01 of the veto twice.
