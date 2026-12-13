@@ -58,7 +58,44 @@ fn test_roster() -> Vec<AgentSpec> {
             checkpoint: test_checkpoint(),
             raw: true,
         },
+        // `PLAN.md` item 9. ReBeL samples its roots, its stopping iteration and its action,
+        // so all three must come from the information set. Depth 2 as well as 1: a deeper
+        // tree reaches reveals and draws a shallow one never builds.
+        AgentSpec::Rebel {
+            checkpoint: rebel_checkpoint(),
+            overrides: "k:3,iters:6".into(),
+            threads: 1,
+        },
+        AgentSpec::Rebel {
+            checkpoint: rebel_checkpoint(),
+            overrides: "k:2,depth:2,iters:4".into(),
+            threads: 2,
+        },
     ]
+}
+
+/// The roster checkpoint with a random belief head, so the ReBeL agent's leaf values depend
+/// on the summaries rather than ignoring them.
+fn rebel_checkpoint() -> String {
+    use std::sync::OnceLock;
+    static PATH: OnceLock<String> = OnceLock::new();
+    PATH.get_or_init(|| {
+        let config = GameConfig::default();
+        let arch = duel52_engine::nn::Arch {
+            width: 24,
+            blocks: 2,
+            value_hidden: 12,
+            ..duel52_engine::nn::Arch::default_for(&config)
+        };
+        let path =
+            std::env::temp_dir().join(format!("duel52-roster-rebel-{}.d52nn", std::process::id()));
+        duel52_engine::nn::Weights::random(20261213, arch)
+            .with_random_belief(5, "")
+            .save(&path, &config)
+            .expect("write the rebel roster checkpoint");
+        path.display().to_string()
+    })
+    .clone()
 }
 
 /// A small random-init checkpoint, written once per test process.

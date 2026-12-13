@@ -27,7 +27,7 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
 | 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
-| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h; next a longer `baseline`. Item 9 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Now plays any ruleset as `rebel:<path>.d52nn` through a Rust port of the search, held to Python's by a parity test (F9.2). Next a longer `baseline`. Item 9 |
 
 ## What is done
 
@@ -724,6 +724,24 @@ What was built, and the calls made:
 - **The sweep**: baseline (depth 1, K = 16, 64 linear-CFR iterations, warm start from
   `split-az-32c24h`), `depth2`, `k32` — one factor at a time. `configs/rebel/sweep.toml`.
 
+**Then, 2026-12-13 on branch `rebel-rust` (`FINDINGS.md` F9.2): uniform with the other two.**
+
+- **A `.d52nn` form.** The trainer writes `ckpt/epoch{N}.d52nn` beside each TorchScript file,
+  and `python -m duel52.rebel export` converts an existing run. The engine plays it as
+  `rebel:<path>[@k:8,iters:32,…]` in `play`, `match`, `ladder`, `analyze`, `sandbox` and
+  `--hint`. So the sweep's matches no longer need the Python harness, and `ladder` can rate
+  ReBeL on the same scale as the AlphaZero checkpoints.
+- **The search in Rust** (`engine/src/rebel.rs`), ported from `tree.py` / `cfr.py` /
+  `search.py`. The tree is equal index for index, and CFR's output and root values agree to
+  tolerance (`py/tests/test_rebel_parity.py`). Python's solver stays the trainer's.
+- **Every ruleset.** The split-deck limit was the root sampler, not the method:
+  `GameState::splice_world` pairs hypotheses on the shared deck by refusing pairs that
+  over-claim a rank and importance-weighting the rest. `two-choose`'s held rank now sits in its
+  holder's `info_key`. Every file in `configs/rules/` plays, from both seats. ⚠️ [ASSUMED] The
+  base weighting is exact for the actor's hypotheses but not for the opponent's, and that bias
+  is unmeasured. A late base root also carries about a quarter of a split root's effective
+  worlds at the same K.
+
 Answered by the sweep: the value net does learn to read the belief summaries with uniform
 roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
 
@@ -733,6 +751,9 @@ roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
    depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
    whether its 37% mixed roots are an unconverged solve.
 3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
+4. **A ReBeL run on `base`**, warm-started from `base-az-32c24h`, so the base game has all three
+   learners. Watch for the thinner late roots: if they matter, K should scale with how many
+   pairs survive.
 
 ## Held in reserve
 

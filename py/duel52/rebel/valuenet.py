@@ -116,6 +116,30 @@ class PBSValueNet(nn.Module):
 # ------------------------------------------------------------------------ building --
 
 
+def module_name(checkpoint_name: str) -> str:
+    """The :class:`PBSValueNet` parameter a ``.d52nn`` tensor name refers to.
+
+    The checkpoint spells a block ``block0.`` where the module path is ``blocks.0.``, and the
+    flat trunk's input layer ``in.`` where the module attribute is ``inp`` (``in`` is a
+    Python keyword). Value-head and belief tensors sit on the net itself; everything else is
+    the trunk's. :func:`checkpoint_name` is the inverse.
+    """
+    local = re.sub(r"^block(\d+)\.", r"blocks.\1.", checkpoint_name)
+    local = re.sub(r"^in\.", "inp.", local)
+    if local.startswith(("value", "w_self", "w_opp")):
+        return local
+    return f"trunk.{local}"
+
+
+def checkpoint_name(module: str) -> str:
+    """The ``.d52nn`` tensor name of a :class:`PBSValueNet` parameter — the inverse of
+    :func:`module_name`."""
+    local = module[len("trunk.") :] if module.startswith("trunk.") else module
+    local = re.sub(r"^blocks\.(\d+)\.", r"block\1.", local)
+    return re.sub(r"^inp\.", "in.", local)
+
+
+
 def build_duel52_net(cfg_model, env, seed: int) -> tuple[PBSValueNet, dict]:
     """The PBS value net for Duel 52, warm-started from ``model.init_from`` when set.
 
@@ -153,10 +177,11 @@ def build_duel52_net(cfg_model, env, seed: int) -> tuple[PBSValueNet, dict]:
         covered = set()
         with torch.no_grad():
             for name, flat in named.items():
-                # The policy head has no counterpart here; everything else maps by name. The
-                # checkpoint spells a block `block0.`; the module path is `blocks.0.`.
-                local = re.sub(r"^block(\d+)\.", r"blocks.\1.", name)
-                target_name = local if local.startswith("value") else f"trunk.{local}"
+                # The policy head has no counterpart here; everything else maps by name
+                # (`module_name`). A ReBeL checkpoint (`learner=rebel`) also carries the two
+                # belief projections, which then load too: warm-starting from a ReBeL
+                # checkpoint keeps what its beliefs learned.
+                target_name = module_name(name)
                 if target_name in own:
                     t = own[target_name]
                     t.copy_(torch.as_tensor(flat, dtype=torch.float32).view_as(t))

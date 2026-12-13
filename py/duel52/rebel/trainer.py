@@ -158,6 +158,17 @@ class Trainer:
         torch.save({k: v.detach().cpu() for k, v in self.net.state_dict().items()}, tmp)
         os.replace(tmp, ck)
         save_torchscript(self.net, ts, self.device)
+        # The same weights as a `.d52nn`, so every checkpoint is also an engine agent
+        # (`rebel:ckpt/epochN.d52nn`) — `export.py`. Duel 52 only: Leduc has no engine.
+        if self.cfg.env.game == "duel52":
+            from .export import write_rebel_checkpoint
+
+            write_rebel_checkpoint(
+                self.run_dir / "ckpt" / f"epoch{epoch}.d52nn",
+                self.net,
+                self.cfg.env,
+                self.cfg.model.init_from or None,
+            )
         return ck, ts
 
     # ---------------------------------------------------------------------- actors --

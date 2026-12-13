@@ -193,6 +193,11 @@ pub enum AgentSpec {
     /// `PLAN.md` item 8: a checkpoint's policy sampled, no search — how an R-NaD net plays.
     /// `raw` skips the reference post-processing; see [`net_sample`].
     NetSample { checkpoint: String, raw: bool },
+    /// `PLAN.md` item 9: ReBeL. A depth-limited CFR solve over sampled worlds at every
+    /// decision, the checkpoint's PBS value net at the leaves — [`crate::rebel`].
+    /// `overrides` is a `key:value,…` list over the checkpoint's own `rebel_search` line;
+    /// `threads` parallelises one solve and never changes its result.
+    Rebel { checkpoint: String, overrides: String, threads: usize },
 }
 
 impl AgentSpec {
@@ -312,9 +317,42 @@ impl AgentSpec {
                 }
                 Ok(AgentSpec::NetSample { checkpoint, raw })
             }
+            // `rebel:<path>` or `rebel:<path>@key:value,…`, e.g. `rebel:m.d52nn@depth:2,k:32`.
+            // The suffix is read as overrides only when it looks like one (it holds a `:` or
+            // `=`), so a path containing `@` survives as it does for `netmcts`. `threads:N`
+            // is the agent's, not the search's, and is taken out before the rest is checked.
+            "rebel" => {
+                let budget = budget.filter(|b| !b.trim().is_empty()).ok_or_else(|| {
+                    "rebel needs a checkpoint path, e.g. `rebel:models/x.d52nn@depth:2`"
+                        .to_string()
+                })?;
+                let (checkpoint, suffix) = match budget.rsplit_once('@') {
+                    Some((path, s)) if s.contains(':') || s.contains('=') => (path, s),
+                    _ => (budget, ""),
+                };
+                if checkpoint.trim().is_empty() {
+                    return Err("rebel needs a checkpoint path before the `@`".to_string());
+                }
+                let mut threads = 1usize;
+                let mut kept = Vec::new();
+                for item in suffix.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    match item.split_once(':').or_else(|| item.split_once('=')) {
+                        Some(("threads", v)) => threads = number("rebel threads", v)?.max(1),
+                        _ => kept.push(item),
+                    }
+                }
+                let overrides = kept.join(",");
+                // Checked now, so a typo is a parse error rather than a panic mid-match.
+                crate::rebel::SearchParams::parse_over(Default::default(), &overrides)?;
+                Ok(AgentSpec::Rebel {
+                    checkpoint: checkpoint.to_string(),
+                    overrides,
+                    threads,
+                })
+            }
             other => Err(format!(
                 "unknown agent `{other}` — expected random, greedy, flatmc, pimc, ismcts, \
-                 netpolicy, netmcts or netsample"
+                 netpolicy, netmcts, netsample or rebel"
             )),
         }
     }
@@ -332,6 +370,20 @@ impl AgentSpec {
             AgentSpec::NetSample { checkpoint, raw } => {
                 format!("netsample:{checkpoint}{}", if *raw { "@raw" } else { "" })
             }
+            AgentSpec::Rebel { checkpoint, overrides, threads } => {
+                let mut items: Vec<String> = Vec::new();
+                if !overrides.is_empty() {
+                    items.push(overrides.clone());
+                }
+                if *threads > 1 {
+                    items.push(format!("threads:{threads}"));
+                }
+                if items.is_empty() {
+                    format!("rebel:{checkpoint}")
+                } else {
+                    format!("rebel:{checkpoint}@{}", items.join(","))
+                }
+            }
         }
     }
 
@@ -340,7 +392,8 @@ impl AgentSpec {
         match self {
             AgentSpec::NetPolicy { checkpoint }
             | AgentSpec::NetMcts { checkpoint, .. }
-            | AgentSpec::NetSample { checkpoint, .. } => Some(checkpoint.as_str()),
+            | AgentSpec::NetSample { checkpoint, .. }
+            | AgentSpec::Rebel { checkpoint, .. } => Some(checkpoint.as_str()),
             _ => None,
         }
     }
@@ -378,6 +431,10 @@ impl AgentSpec {
             AgentSpec::NetSample { checkpoint, raw } => {
                 Box::new(NetSampleAgent::derived(checkpoint, seed, stream, *raw))
             }
+            // Seeded: it samples its roots, its stopping iteration and its action.
+            AgentSpec::Rebel { checkpoint, overrides, threads } => Box::new(
+                crate::rebel::RebelAgent::derived(checkpoint, overrides, seed, stream, *threads),
+            ),
         }
     }
 }

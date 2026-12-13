@@ -84,6 +84,9 @@ OPTIONAL_HEADER_KEYS = (
     # header is byte-identical to what it was before either existed.
     "value_head",
     "learner",
+    # ``PLAN.md`` item 9. Written only for a ReBeL checkpoint (``learner=rebel``), whose
+    # payload ends with the two belief projections ``w_self.weight`` and ``w_opp.weight``.
+    "rebel_search",
 )
 
 
@@ -117,8 +120,12 @@ class Checkpoint:
     rules_hash: str | None = None
     #: ``"tanh"`` unless the header says ``value_head=linear`` (``PLAN.md`` item 8).
     value_head: str = "tanh"
-    #: ``"rnad"`` for a checkpoint the R-NaD learner wrote; ``None`` for AlphaZero's.
+    #: ``"rnad"`` for a checkpoint the R-NaD learner wrote, ``"rebel"`` for ReBeL's; ``None``
+    #: for AlphaZero's.
     learner: str | None = None
+    #: The search a ReBeL checkpoint was trained with, ``key:value,…``
+    #: (``engine/src/rebel.rs::SearchParams``). ``None`` everywhere else.
+    rebel_search: str | None = None
 
     def rules_note(self, spec: dict[str, Any]) -> str | None:
         """A one-line warning when this checkpoint was trained on a different game, or
@@ -175,6 +182,7 @@ def _header_text(
     rules_hash: str | None = None,
     value_head: str = "tanh",
     learner: str | None = None,
+    rebel_search: str | None = None,
 ) -> str:
     """The header, in ``Weights::header_string``'s exact key order.
 
@@ -204,6 +212,10 @@ def _header_text(
     if learner is not None:
         values["learner"] = learner
         keys += ["learner"]
+    # ``Weights::header_string_full`` writes it straight after ``learner=rebel``.
+    if rebel_search:
+        values["rebel_search"] = rebel_search
+        keys += ["rebel_search"]
     keys += ["obs_layout_hash", "action_layout_hash"]
     # Which game this network was trained on (``MODULAR_RULES.md`` §6). Written between the
     # layout hashes and ``param_order`` to match ``Weights::header_string`` exactly — both
@@ -224,15 +236,19 @@ def write_checkpoint(
     model: Any,
     spec: dict[str, Any],
     learner: str | None = None,
+    extra: list[tuple[str, Any]] | None = None,
+    rebel_search: str | None = None,
 ) -> Path:
     """Write ``model`` to ``path`` in the ``.d52nn`` format.
 
     ``spec`` is a ``duel52.encoding_spec()`` dict; its two hashes are stamped verbatim.
-    ``learner`` names the learner that trained it when that is not AlphaZero (``"rnad"``).
+    ``learner`` names the learner that trained it when that is not AlphaZero (``"rnad"``,
+    ``"rebel"``). ``extra`` appends named tensors after the model's own — ReBeL's two belief
+    projections, which is the only use — and ``rebel_search`` is ReBeL's search line.
     """
     path = Path(path)
-    param_order = model.parameter_order()
-    tensors = model.tensors()
+    param_order = model.parameter_order() + [name for name, _ in (extra or [])]
+    tensors = model.tensors() + [t for _, t in (extra or [])]
     if len(tensors) != len(param_order):
         raise ValueError(
             f"the model has {len(tensors)} tensors but names {len(param_order)}"
@@ -258,6 +274,7 @@ def write_checkpoint(
         lane_action=model.policy_lane.out_features if arch == "lane" else 0,
         value_head=getattr(model.config, "value_head", "tanh"),
         learner=learner,
+        rebel_search=rebel_search,
     ).encode("utf-8")
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -361,6 +378,7 @@ def read_checkpoint(path: str | Path, *, arch: dict[str, int] | None = None) -> 
         rules_hash=fields.get("rules_hash"),
         value_head=value_head,
         learner=fields.get("learner"),
+        rebel_search=fields.get("rebel_search"),
         tensors=tensors,
     )
 
@@ -411,6 +429,10 @@ def _tensor_lengths(
             lengths.append(value_hidden)
         elif name == "value2.bias":
             lengths.append(1)
+        elif name in ("w_self.weight", "w_opp.weight"):
+            # ReBeL's belief projections (``PLAN.md`` item 9): width → value_hidden, like
+            # ``value1.weight`` but with no bias.
+            lengths.append(value_hidden * width)
         elif name.endswith((".fc1.weight", ".fc2.weight", ".fcm.weight")):
             lengths.append(width * width)
         elif name.endswith((".weight", ".bias")):

@@ -8,11 +8,21 @@
 * the opponent's K hypotheses: halves from ``determinize(G, me)`` — what the actor cannot rule
   out.
 
-Every actor half is spliced with every opponent half (``WorldSet.product``): K² worlds,
-uniform prior. Splicing never fails in the split variants, because a card's rank comes from
-its owner's deck and who-knows-what is public; a 4-peek's result follows the other half, and
-information sets split on it through ``info_key``. [ASSUMED] the actor's opponent-view
-hypotheses share the actor's real peek results (they come from the opponent halves).
+Every actor half is paired with every opponent half, x-major. **The pairing is the engine's**
+(``WorldSet.rebel_roots``, ``engine/src/rebel.rs::root_worlds``), and so is every seed's use,
+so the Rust ``rebel:`` agent and this adapter sample identical roots from identical seeds.
+
+* **Split variants:** every pair is a world (each player's hidden cards come from their own
+  colour deck), K² worlds at a uniform prior — the world set ``WorldSet.product`` built before
+  the engine took this over, bit for bit. A 4-peek's result follows the other half, and
+  information sets split on it through ``info_key``. [ASSUMED] the actor's opponent-view
+  hypotheses share the actor's real peek results (they come from the opponent halves).
+* **The base game:** one shared deck, so a pair whose two halves claim more copies of a rank
+  than the deck has left is dropped, the cards neither half pins down are dealt from what
+  remains, and each surviving world is weighted so the grid estimates the uniform
+  distribution over consistent worlds (``GameState::splice_world``). The prior is then not
+  uniform. Fewer pairs survive as the deck thins: 0.91 of K² at the deal, 0.43 late, 0.15 at
+  worst (``FINDINGS.md`` F9.2).
 
 Everything here reads only what the acting player is entitled to: ``determinize(me)``,
 ``determinize_public()``, and its own ``info_key``. ``test_rebel_agent_does_not_read_hidden_
@@ -77,13 +87,11 @@ class DuelAdapter:
 
     # ------------------------------------------------------------------ the root --
     def root(self, g, rng: np.random.Generator, particles: int):
+        from .._engine import WorldSet
+
         game = g["game"]
-        me = PLAYERS[self.to_move(g)]
-        other = PLAYERS[1 - self.to_move(g)]
+        # Three blocks of K seeds, drawn exactly as before the engine took the pairing over:
+        # xs, ys, and (base game only) the deal of the cards neither half pins down.
         seeds = rng.integers(0, 2**63 - 1, size=3 * particles)
-        xs = [game.determinize(me, int(seeds[0]))]
-        xs += [game.determinize_public(int(s)) for s in seeds[1:particles]]
-        ys = [game.determinize(me, int(s)) for s in seeds[particles : 2 * particles]]
-        worlds = EngineWorlds.product(xs, ys, owner=other, threads=self.threads)
-        n = len(worlds)
-        return worlds, np.full(n, 1.0 / n)
+        ws, prior = WorldSet.rebel_roots(game, int(particles), seeds.astype("<u8").tobytes())
+        return EngineWorlds(ws, self.threads), np.frombuffer(prior, dtype="<f8").copy()

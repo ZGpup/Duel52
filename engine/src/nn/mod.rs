@@ -32,7 +32,7 @@ mod mlp;
 mod weights;
 
 pub use mlp::{BatchScratch, MlpEvaluator, Scratch};
-pub use weights::{Arch, ArchKind, Weights, CHECKPOINT_MAGIC, CHECKPOINT_VERSION};
+pub use weights::{Arch, ArchKind, Belief, Weights, BELIEF_PARAMS, CHECKPOINT_MAGIC, CHECKPOINT_VERSION};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
