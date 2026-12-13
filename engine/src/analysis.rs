@@ -309,7 +309,79 @@ pub fn extract(
         counts,
         elapsed_secs: elapsed,
     };
-    write_meta(&run, &config, &spec, first_seed, threads, eval_batch)?;
+    write_meta(
+        &run,
+        &config,
+        &spec.name(),
+        spec.checkpoint(),
+        first_seed,
+        threads,
+        eval_batch,
+        "self-play",
+    )?;
+    Ok(run)
+}
+
+/// Write a corpus from **recorded** games instead of playing them: `games[g]` is
+/// `(seed, moves)`, and game `g` must be on deal `first_seed + g / 2` — the same
+/// colour-paired layout [`run_games`] plays, so the reader's per-deal clustering means the
+/// same thing for both kinds of corpus.
+///
+/// This is how an agent that lives outside the engine — the Python ReBeL agent — gets the
+/// analysis document: it plays and records in Python, and every statistic is then taken here,
+/// by the same instrumentation a live corpus uses ([`crate::probe::stats_from_moves`]).
+///
+/// `played` is `(wall seconds, processes)` the games took to *play*, which is what a live
+/// corpus's `elapsed_secs` / `threads` mean. Without it they record this extraction, which
+/// takes milliseconds and would print as thousands of games a second.
+pub fn extract_from_records(
+    config: GameConfig,
+    games: &[(u64, Vec<usize>)],
+    agent_name: &str,
+    first_seed: u64,
+    out_dir: &Path,
+    played: Option<(f64, usize)>,
+) -> Result<Run, String> {
+    if games.is_empty() || games.len() % 2 != 0 {
+        return Err(format!(
+            "a records corpus needs an even, non-zero number of games (colour-paired deals); \
+             got {}",
+            games.len()
+        ));
+    }
+    for (g, (seed, _)) in games.iter().enumerate() {
+        let want = first_seed + (g / 2) as u64;
+        if *seed != want {
+            return Err(format!(
+                "game {g} is on seed {seed}, but a corpus starting at {first_seed} puts it on \
+                 {want}: games 2k and 2k+1 share deal first_seed + k"
+            ));
+        }
+    }
+    fs::create_dir_all(out_dir).map_err(|e| format!("creating {}: {e}", out_dir.display()))?;
+    let started = Instant::now();
+    let mut sink = Corpus::new(out_dir, 0, &config)?;
+    for (g, (seed, moves)) in games.iter().enumerate() {
+        let stats = crate::probe::stats_from_moves(config, *seed, moves)?;
+        sink.take_game(g, &stats, if g % 2 == 0 { [0, 1] } else { [1, 0] });
+    }
+    let counts = sink.counts;
+    sink.games
+        .flush()
+        .map_err(|e| format!("writing the games corpus: {e}"))?;
+    sink.cards
+        .flush()
+        .map_err(|e| format!("writing the cards corpus: {e}"))?;
+    drop(sink);
+    join_parts(out_dir, 1, "games", &games_header(&config))?;
+    join_parts(out_dir, 1, "cards", CARDS_HEADER)?;
+    let (elapsed_secs, threads) = played.unwrap_or((started.elapsed().as_secs_f64(), 1));
+    let run = Run {
+        out_dir: out_dir.to_path_buf(),
+        counts,
+        elapsed_secs,
+    };
+    write_meta(&run, &config, agent_name, None, first_seed, threads, 1, "records")?;
     Ok(run)
 }
 
@@ -372,13 +444,16 @@ pub fn games_header(config: &GameConfig) -> String {
 }
 
 /// Everything needed to decide whether two corpora may be compared, and to reproduce either.
+#[allow(clippy::too_many_arguments)]
 fn write_meta(
     run: &Run,
     config: &GameConfig,
-    spec: &AgentSpec,
+    agent: &str,
+    checkpoint: Option<&str>,
     first_seed: u64,
     threads: usize,
     eval_batch: usize,
+    source: &str,
 ) -> Result<(), String> {
     let mut json = String::new();
     json.push_str("{\n");
@@ -390,7 +465,10 @@ fn write_meta(
         json.push_str(",\n");
     };
     field("schema", SCHEMA.to_string());
-    field("agent", quote(&spec.name()));
+    field("agent", quote(agent));
+    // `self-play` for a corpus `analyze` played, `records` for one replayed from game records
+    // (`analyze --from-records`). The statistics are taken by the same code either way.
+    field("source", quote(source));
     field("games", run.counts.games.to_string());
     field("first_seed", first_seed.to_string());
     field("deals", (run.counts.games / 2).to_string());
@@ -409,7 +487,7 @@ fn write_meta(
     // `analyze --allow-cross-ruleset` differs from it, and the document flags the column. An
     // unstamped checkpoint predates every mod, so it is cross-ruleset exactly on a mod — the
     // same rule `refuse_cross_ruleset` applies.
-    let (trained_on, cross_ruleset) = match spec.checkpoint() {
+    let (trained_on, cross_ruleset) = match checkpoint {
         None => ("null".to_string(), false),
         Some(path) => match crate::nn::Weights::stamped_rules(Path::new(path))? {
             Some((name, hash)) => (

@@ -1468,6 +1468,10 @@ fn cmd_analyze(args: &[String]) -> Result<(), String> {
     let mut dataset_override: Option<String> = None;
     let mut force = false;
     let mut allow_cross_ruleset = false;
+    let mut from_records: Option<PathBuf> = None;
+    let mut agent_name: Option<String> = None;
+    let mut play_secs: Option<f64> = None;
+    let mut play_threads: Option<usize> = None;
     let mut rest: Vec<String> = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -1476,9 +1480,36 @@ fn cmd_analyze(args: &[String]) -> Result<(), String> {
             "--dataset" => dataset_override = Some(next_value(args, &mut i, "--dataset")?),
             "--force" => force = true,
             "--allow-cross-ruleset" => allow_cross_ruleset = true,
+            "--from-records" => {
+                from_records = Some(PathBuf::from(next_value(args, &mut i, "--from-records")?))
+            }
+            "--agent-name" => agent_name = Some(next_value(args, &mut i, "--agent-name")?),
+            "--play-secs" => {
+                let v = next_value(args, &mut i, "--play-secs")?;
+                play_secs = Some(v.parse::<f64>().ok().filter(|s| *s >= 0.0).ok_or(format!(
+                    "--play-secs `{v}` must be a non-negative number of seconds"
+                ))?);
+            }
+            "--play-threads" => {
+                let v = next_value(args, &mut i, "--play-threads")?;
+                play_threads = Some(v.parse::<usize>().ok().filter(|n| *n > 0).ok_or(format!(
+                    "--play-threads `{v}` must be a positive integer"
+                ))?);
+            }
             other => rest.push(other.to_string()),
         }
         i += 1;
+    }
+    if let Some(path) = from_records {
+        let name = agent_name.ok_or(
+            "--from-records needs --agent-name: a record names its opponent, not the agent the \
+             corpus is about",
+        )?;
+        let played = play_secs.map(|s| (s, play_threads.unwrap_or(1)));
+        return analyze_from_records(&path, &name, out_dir, dataset_override, played);
+    }
+    if play_secs.is_some() || play_threads.is_some() {
+        return Err("--play-secs and --play-threads apply only with --from-records".to_string());
     }
     let opts = parse_options(&rest)?;
     let roster = opts.roster();
@@ -1574,6 +1605,64 @@ fn cmd_analyze(args: &[String]) -> Result<(), String> {
     println!(
         "\nRender it:\n  .venv/bin/python -m duel52.analysis --dir {}",
         root.display()
+    );
+    Ok(())
+}
+
+/// `duel52 analyze --from-records <file> --agent-name <name>`: build a corpus from recorded
+/// self-play games of an agent the CLI cannot run (the Python ReBeL agent). The records fix
+/// the config and the seeds; games 2k and 2k+1 must share deal `first + k`. `--play-secs` /
+/// `--play-threads` say how long the games took to play, for the document's corpus table.
+fn analyze_from_records(
+    path: &std::path::Path,
+    name: &str,
+    out_dir: Option<String>,
+    dataset_override: Option<String>,
+    played: Option<(f64, usize)>,
+) -> Result<(), String> {
+    use duel52_engine::analysis;
+    use duel52_engine::record;
+
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '@' || c == '.')
+    {
+        return Err(format!(
+            "--agent-name `{name}` must be letters, digits, `-`, `_`, `.` or `@`: it becomes a \
+             directory and a column heading"
+        ));
+    }
+    let records = record::read_all(path)?;
+    let first = records
+        .first()
+        .ok_or_else(|| format!("{} holds no games", path.display()))?;
+    let config = first.config;
+    for r in &records {
+        if r.config.rules_hash() != config.rules_hash() {
+            return Err(format!(
+                "{} mixes rulesets ({:016x} and {:016x}); a corpus is one ruleset",
+                path.display(),
+                config.rules_hash(),
+                r.config.rules_hash()
+            ));
+        }
+    }
+    let first_seed = first.seed;
+    let games: Vec<(u64, Vec<usize>)> =
+        records.iter().map(|r| (r.seed, r.moves.clone())).collect();
+    let root = PathBuf::from(out_dir.unwrap_or_else(|| "analysis".to_string()));
+    let dataset = dataset_override.unwrap_or_else(|| dataset_name(&config));
+    let dir = root
+        .join(&dataset)
+        .join(name.replace('@', "-"))
+        .join(format!("s{}-g{}", first_seed, games.len()));
+    let run = analysis::extract_from_records(config, &games, name, first_seed, &dir, played)?;
+    println!(
+        "  {name}: {} recorded games, {} card rows → {}",
+        run.counts.games,
+        run.counts.card_rows,
+        dir.display()
     );
     Ok(())
 }

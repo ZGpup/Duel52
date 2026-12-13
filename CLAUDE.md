@@ -635,6 +635,68 @@ warn that the ruleset it trained on cannot be verified; the layout hashes still 
 encoder. ⚠️ **`runs/eighth/log.jsonl` never came back from the rented box**, so generations
 played, games seen and true wall clock are not recoverable — copy it back next time.
 
+## ReBeL (`py/duel52/rebel/`, `PLAN.md` item 9)
+
+A third learner beside AlphaZero (and R-NaD on `origin/rnad`): depth-limited CFR over public
+belief states with a learned PBS value net, structured like facebookresearch/rebel
+(`../rebel`, `conf/c02_selfplay/liars_sp.yaml`). Configs in `configs/rebel/` use rebel's key
+names in TOML; `py/duel52/rebel/config.py` lists what differs and why.
+
+```bash
+.venv/bin/python -m duel52.rebel check --config configs/rebel/duel52_sp.toml   # resolve + net
+.venv/bin/python -m duel52.rebel bench --config configs/rebel/duel52_sp.toml   # s/solve, epoch size
+.venv/bin/python -m duel52.rebel run   --config configs/rebel/duel52-fast.toml --run-dir runs/rebel-fast
+.venv/bin/python -m duel52.rebel run   --config configs/rebel/leduc_sp.toml --run-dir runs/rebel-leduc
+.venv/bin/python -m duel52.rebel sweep --sweep configs/rebel/sweep.toml        # the 3-run sweep
+.venv/bin/python -m duel52.rebel summary --sweep-dir runs/rebel-sweep
+.venv/bin/python -m duel52.rebel eval  --run-dir runs/rebel-sweep/baseline --epoch 30
+.venv/bin/python -m duel52.rebel exploit --config configs/rebel/leduc_sp.toml \
+    --checkpoint runs/rebel-leduc/ckpt/epoch40.torchscript                       # exact, Leduc only
+./target/release/duel52 analyze --from-records <selfplay.jsonl> --agent-name rebel-x --dataset d
+.venv/bin/python -m duel52.rebel h2h --sweep-dir runs/rebel-sweep   # ReBeL vs AlphaZero, same games
+```
+
+`h2h` writes `analysis/rebel-vs-alphazero.{md,html}` from the recorded matches: each final match
+(and `baseline`'s epoch 0) re-extracted by the engine and split by seat into ReBeL's and
+AlphaZero's side, plus replay measures (attack targets, peeks, board secrecy) read from the
+mover's own `observation()`. Differences are within the same games, with deal-resampled
+intervals; a won/lost split and two self-play reference columns (AlphaZero's, and `baseline`'s)
+separate style from scoreline. First run records 100 AlphaZero self-play games to
+`<sweep>/az-selfplay.jsonl` (~3 min) and reuses them after. Hand-written, dated interpretation
+lives in `analysis/rebel-vs-alphazero/NOTES.md` — rewrite it when the runs move on.
+
+- **Beliefs are sampled, not enumerated.** Each root draws K hidden states per player —
+  the actor's true half plus K−1 `determinize_public()` halves, and K opponent halves from
+  `determinize(me)` — and splices every pair (`WorldSet.product`): K² worlds, uniform prior.
+  Uniform roots mean beliefs move inside a search but nothing carries between searches;
+  Leduc's `belief_mode = "propagate"` vs `"uniform"` prices that. Split-deck variants only.
+- **`public_key` / `info_key` are the tree's identity** (`engine/src/pbs.rs`). `info_key` is
+  exact; a hash of the observation tensor would merge bottomed-card orders (`encode.rs`
+  encodes only the bottom-most). Infosets are `(public node, info_key)`, and the tree
+  asserts every world of an infoset offers the same encoded actions.
+- **The value net equals the AlphaZero value head at init** (`test_value_equals_az_value_at_init`):
+  trunk, `value1`, `value2` come from `model.init_from`; the belief projections start at zero.
+- **Checkpoints, as rebel:** every `run.checkpoint_every` (10) epochs, `ckpt/epoch{N}.ckpt`
+  and `ckpt/epoch{N}.torchscript`; an epoch is `train_epoch_size // train_batch_size` steps.
+  ⚠️ `torch.jit` is deprecated in torch 2.x; `valuenet.script` silences that warning only.
+- **Exact exploitability is Leduc-only.** On Duel 52 each checkpoint plays
+  `eval.opponent` (default `netmcts:split-az-32c24h@256`) on fixed seat-paired deals, and the
+  score gives the witness bound `ε ≥ 2|w − 0.5|`. Every match record carries the opponent's
+  `opponent_sha256`. `test_eval_opponent_is_the_current_default_alphazero_model` pins the
+  opponent and `model.init_from` to the checkpoint `models/README.md` marks "the default",
+  so shipping a new canonical-rules AlphaZero fails it until `configs/rebel/` follows.
+- **The analysis document takes ReBeL columns** through `duel52 analyze --from-records`:
+  games are played in Python, recorded (`Game.append_record`), and every statistic is taken
+  by the same `probe` instrumentation a live corpus uses
+  (`analysis_from_records_matches_live_extraction`). The card-value table needs a `.d52nn`
+  value head, so ReBeL columns have none.
+- **A dataset can carry prose**: `analysis/<dataset>/INTRO.md` is rendered at the top of both
+  `<dataset>.md` and `.html` (and into the contents list), so explanation lives beside the
+  corpora and the documents stay generated. `analysis/rebel-sweep/INTRO.md` explains ReBeL vs
+  AlphaZero and the swept settings. `report.load_intro` documents the Markdown subset.
+- ⚠️ **`maturin develop` installs into conda's base when conda is active.** Run it as
+  `env -u CONDA_PREFIX VIRTUAL_ENV=$PWD/.venv .venv/bin/maturin develop --release`.
+
 ## Architecture
 
 The parts of the archived `DESIGN.md` that still bind. `engine/src/encode.rs` is the authority
@@ -753,6 +815,8 @@ where lanes and cards are numbered from 1.
 | `py/duel52/train/` | The AZ loop: replay buffer, trainer, generation driver. Gradients only |
 | `py/duel52/rnad/` | The R-NaD learner (`PLAN.md` item 8), beside `train/`: `core.py` is the reference arithmetic, `actor.py` plays a batch through `GameBatch`, `learner.py` is one step over the four networks, `loop.py` is the run. Imports `train/`'s config classes; `train/` never imports it |
 | `py/duel52/lanes.py` | `FINDINGS.md` F4.3's lane-symmetry metric, for one checkpoint. Analysis; the permutation tables it compares against come from `encode.rs` |
+| `engine/src/pbs.rs` | ReBeL's engine support: `splice`, `public_key`, `info_key`, `expand`, `advance_forced`. `determinize.rs` gained `determinize_public` (a knower mask of 0) |
+| `py/duel52/rebel/` | ReBeL: subgame tree and CFR over sampled worlds, the PBS value net, actors, the rebel-style trainer, the AlphaZero match and the records corpus |
 | `py/duel52/analysis/` | The comparison document. `metrics.py` is the registry — **one function per question**, and that is the file to edit to add one. `stats.py` holds the deal-clustered intervals every table uses; `charts.py` is dependency-free SVG |
 
 Three structural points that are easy to undo by accident:

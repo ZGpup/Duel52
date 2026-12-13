@@ -314,6 +314,78 @@ about that distinction since the first flip-timing curve and should stay careful
 These are findings about the instrument rather than the game, kept because they decide what to
 do next.
 
+### F9.1: two hours of ReBeL reach 0.29 against `split-az-32c24h@256`, and data beat search per decision
+
+`PLAN.md` item 9, branch `rebel`. `configs/rebel/sweep.toml` on `configs/rebel/duel52_sp.toml`:
+canonical split rules, `encoding_slots = 21`, `seed = 1`, value net warm-started from
+`split-az-32c24h` (lane `128 × 6`, belief projections zero-initialised, so at epoch 0 it *is*
+AlphaZero's value head), 64 linear-CFR iterations, uniform root beliefs over K² spliced worlds,
+6 actor processes, **2 hours of training per run on the 8-core laptop**, 2026-12-12. Every match
+is seat-paired on fixed deals from seed `700000001` (game g is deal `700000001 + g/2`, ReBeL in
+seat `g % 2`), so every checkpoint and every run plays the same deals; the opponent file's
+SHA-256 is in every match record (`59f1fa48…28fecf`, the shipped `best`).
+
+| run | depth | K | s / search | examples trained on | final vs `split-az-32c24h@256` | first 40 games | first 60 games |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `baseline` | 1 | 16 | 0.07 | ~670,000 | **0.290 ± 0.081** (W28 L70 D2, 100 games) | **10.5 / 40** | **18 / 60** |
+| `k32` | 1 | 32 | 0.22 | ~185,000 | 0.033 ± 0.045 (W2 L58, 60) | 2 / 40 | 2 / 60 |
+| `depth2` | 2 | 16 | 1.85 | ~22,000 | 0.000 (W0 L40, 40) | 0 / 40 | — |
+
+`baseline`'s checkpoint scores (32 games each) were 0.00 → 0.03 → 0.06 → 0.13 → 0.22 → 0.27 →
+0.27 → 0.11 at epochs 0–70; epoch 40 against epoch 0 is p ≈ 0.005 (one-sided Fisher), and the
+epoch 70 dip is inside the 32-game noise — the 100-game final sits back at 0.29. Against
+`ismcts:200` every run scored 0.75–0.94 at epoch 0 and ~1.00 from epoch 10 on, so that
+yardstick saturated almost at once and the AlphaZero match is the only one that still measures.
+
+**What the sweep says, and it is about this budget rather than about depth or K.** On identical
+deals `baseline` beats both others decisively (18/60 against 2/60; 10.5/40 against 0/40), but
+measured at *equal training data* the three look alike: `baseline` at ~180,000 examples (epoch
+20) scored 0.06, where `k32` finished at 0.03 with ~185,000; at ~20,000 examples `baseline`
+had not won a game, and neither did `depth2`. Within two laptop hours the PBS value net is
+data-starved, so a 3× or 25× dearer search costs more in examples than it returns in lookahead.
+⚠️ **This does not say depth or K is worthless** — that needs equal data, i.e. longer runs —
+and depth 2 has a second suspect: the same 64 iterations over a tree ~20× larger, which may be
+part of why it mixes at 37% of roots against 19% for both depth-1 runs (K = 32 did not move the
+mixing rate, so it is the depth). Cross-evaluating `baseline`'s net at depth 2 and `depth2`'s
+net at depth 1 would separate the two; nobody has run it.
+
+**The net learns to use beliefs even though every root is uniform.** The belief projections
+start at zero; their weight norms at the end are 8.8 / 10.5 (self / opponent) for `baseline`,
+4.5 / 5.8 for `k32`, 2.2 / 2.9 for `depth2`, against 28 for `value1`. Beliefs *inside* a search
+move with CFR's reach probabilities, and the leaf values come to depend on them, roughly in
+proportion to the data seen. A norm is not a contribution; it shows the summaries are read,
+not how much they change a decision.
+
+**The witness bound** from the final match: ReBeL's exploitability is at least 0.42 (0.26 at the
+interval's lower end). A 0.290 score says nothing about AlphaZero's.
+
+**Style, from `analysis/rebel-sweep.md`** (self-play corpora: AlphaZero 600 games from seed 1,
+ReBeL 200 / 40 / 120 from seed `900000001`). `baseline`'s game shape is AlphaZero's — 46.7 mean
+turns against 46.5, first-player score 0.50 — but it keeps more cards hidden and pairs far
+more: 10.2% of its played cards are killed face-down against 5.9%, and it declares 0.32 pairs
+per player-game against 0.10. `depth2`, the weakest, departs furthest on every count (42.2
+turns, 16.9% killed face-down, 0.96 pairs, 4.5 cards at the unlock against 6.5). ⚠️ The
+standing trap applies: these are differences between a weaker agent and a stronger one, and
+must not be read as ReBeL "discovering" concealment or pairs until a ReBeL agent at least
+matches AlphaZero.
+
+**Head to head, one trait passes every style check** (`analysis/rebel-vs-alphazero.md`, from
+the recorded final matches; `python -m duel52.rebel h2h`). In the same 100 games, ReBeL keeps
+a played card face-down **1.15** of its own turns before flipping it against AlphaZero's
+**0.48**, and has 26% of its played cards hidden at the start of its turn against 13%. It does
+the same in its own self-play (1.15, 25%) while AlphaZero's side matches AlphaZero's self-play
+(0.53, 14%). It holds in the 28 games ReBeL **won** (0.90 against 0.59), so it is not what
+losing looks like, and it is already present at **epoch 0**, where ReBeL searches with
+AlphaZero's own value function — so it comes from the hidden-information search, not from
+training. The gap is largest for the 3 (Trap: 4.7 turns against 2.1), 2, 5 and 4, and nil for
+the 8, 6, 9 and Q. Provisional on a ReBeL that still loses 0.29; whether concealment is *why*
+it wins its games needs an ablation.
+
+```bash
+.venv/bin/python -m duel52.rebel sweep --sweep configs/rebel/sweep.toml    # ~7.0 h
+.venv/bin/python -m duel52.rebel summary --sweep-dir runs/rebel-sweep
+```
+
 ### F4.9: rented cores bought +190 Elo, and the run confounded depth with compute
 
 `configs/train-24h-32c.toml`, split, `encoding_slots = 21`, `run.seed = 30000000`, **24 hours

@@ -116,12 +116,35 @@ impl GameState {
     /// In debug builds, if the deck arithmetic fails to balance on a position that came from
     /// a real deal.
     pub fn determinize(&self, observer: Player, rng: &mut Rng) -> GameState {
+        self.resample(observer.bit(), rng)
+    }
+
+    /// Sample a world consistent with **public** information only: every rank that is not
+    /// face-up, in a discard, or (§9b) in a revealed removed pool is redealt — both hands,
+    /// every face-down card whoever knows it, every pile position, the removed cards.
+    ///
+    /// Who-knows-what is untouched (`known_to` masks are public structure), so a card one
+    /// player knows still reads as known to them in the sample — with whatever rank the
+    /// sample put there. This is the uniform prior over the public state, which ReBeL's
+    /// root beliefs are drawn from (`py/duel52/rebel/sampling.py`).
+    pub fn determinize_public(&self, rng: &mut Rng) -> GameState {
+        self.resample(0, rng)
+    }
+
+    /// The sampler behind [`GameState::determinize`] and
+    /// [`GameState::determinize_public`]: redeal every rank that no player in `knowers`
+    /// (a two-bit [`Player::bit`] mask) is entitled to know.
+    ///
+    /// `knowers = observer.bit()` is exactly the observer case — same positions, same bag,
+    /// same RNG consumption — which `rebel_determinize_is_unchanged_by_the_knower_mask`
+    /// pins against a digest recorded before the mask existed.
+    pub(crate) fn resample(&self, knowers: u8, rng: &mut Rng) -> GameState {
         let mut out = self.clone();
         // A dealt game accounts for every card; a hand-built probe position does not.
         let dealt = self.card_census() == self.expected_card_count();
 
         for pool in 0..self.pool_count() {
-            let (mut bag, slots) = self.hidden_pool(observer, pool, dealt);
+            let (mut bag, slots) = self.hidden_pool(knowers, pool, dealt);
             debug_assert!(
                 !dealt || bag.len() == slots.len(),
                 "pool {pool}: {} unplaced cards for {} hidden positions — the deck \
@@ -169,7 +192,7 @@ impl GameState {
         let dealt = self.card_census() == self.expected_card_count();
         let mut counts: RankCounts = [0; Rank::COUNT];
         for pool in 0..self.pool_count() {
-            let (bag, _) = self.hidden_pool(observer, pool, dealt);
+            let (bag, _) = self.hidden_pool(observer.bit(), pool, dealt);
             for rank in bag {
                 counts[rank.index()] += 1;
             }
@@ -195,7 +218,7 @@ impl GameState {
     /// construction — which is what the caller's assertion checks.
     fn hidden_pool(
         &self,
-        observer: Player,
+        knowers: u8,
         pool: usize,
         dealt: bool,
     ) -> (Vec<Rank>, Vec<HiddenSlot>) {
@@ -221,7 +244,7 @@ impl GameState {
         for lane in &self.lanes {
             for &p in members {
                 for card in lane.side(p) {
-                    if card.rank_known_to(observer) {
+                    if card.face_up || card.known_to & knowers != 0 {
                         counts[card.rank.index()] -= 1;
                     } else {
                         slots.push(HiddenSlot::InPlay(card.id));
@@ -233,7 +256,7 @@ impl GameState {
         // --- hands -----------------------------------------------------------------------
         // Yours is known exactly; theirs is a size and nothing more.
         for &p in members {
-            if p == observer {
+            if p.bit() & knowers != 0 {
                 for r in &self.hands[p.idx()] {
                     counts[r.index()] -= 1;
                 }
@@ -256,7 +279,7 @@ impl GameState {
         // Pool index doubles as pile index: the split variants give player `k` pile `k`,
         // and the base variant has its single shared pile at index 0 with pool count 1.
         for (i, (rank, mask)) in self.piles[pool].entries().enumerate() {
-            if mask & observer.bit() != 0 {
+            if mask & knowers != 0 {
                 counts[rank.index()] -= 1;
             } else {
                 slots.push(HiddenSlot::Pile(pool, i));
@@ -315,7 +338,7 @@ impl GameState {
         // short bag instead of panicking. The bag and the slots balance by construction when
         // the position is legal, so a short bag *is* the over-subscription.
         (0..self.pool_count()).all(|pool| {
-            let (bag, slots) = self.hidden_pool(observer, pool, false);
+            let (bag, slots) = self.hidden_pool(observer.bit(), pool, false);
             bag.len() == slots.len()
         })
     }

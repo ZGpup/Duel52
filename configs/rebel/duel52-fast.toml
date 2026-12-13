@@ -1,0 +1,46 @@
+# Smoke run: minutes, not hours. Proves the loop end to end on the real game — actors, the
+# throttle, checkpoints (.ckpt + .torchscript) at epochs 0/10/20, progress blocks, a checkpoint
+# match against AlphaZero, resume, the final match and the analysis corpus. Trains nothing.
+#
+#   .venv/bin/python -m duel52.rebel run --config configs/rebel/duel52-fast.toml --run-dir runs/rebel-fast
+
+seed = 2
+exploit = true
+train_gen_ratio = 4.0
+create_validation_set_every = 10
+
+[env]
+rules_file = "configs/rules/canonical.toml"
+encoding_slots = 21
+particles = 4
+
+[env.subgame_params]
+num_iters = 8
+max_depth = 1
+
+[selfplay]
+cpu_gen_threads = 3
+solves_per_shard = 8
+
+[model]
+init_from = "models/duel52-split-az-32c24h.d52nn"
+
+[data]
+train_epoch_size = 64
+train_batch_size = 16
+
+[eval]
+opponent = "netmcts:models/duel52-split-az-32c24h.d52nn@16"
+games = 4
+final_games = 4
+workers = 2
+progress_opponent = "random"
+progress_games = 2
+
+[analysis]
+dataset = "rebel-smoke"
+games = 4
+
+[run]
+hours = 0.12
+checkpoint_every = 10

@@ -1,0 +1,36 @@
+# The ReBeL sweep: a baseline and one factor at a time (subgame max_depth, particles K).
+#
+#   .venv/bin/python -m duel52.rebel sweep --sweep configs/rebel/sweep.toml
+#
+# Order: the AlphaZero analysis column (once), then each run — `bench` sizes its
+# train_epoch_size so 10 epochs ≈ 25 minutes, then it trains for run.hours with a progress
+# block and an AlphaZero match at every checkpoint, then a final 100-game match and its
+# analysis corpus — then the comparison document analysis/rebel-sweep.{md,html} and a summary
+# table. Interrupted? Re-run the same command: finished runs resume past their end at once,
+# an unfinished one resumes from its last saved state.
+
+base = "configs/rebel/duel52_sp.toml"
+sweep_dir = "runs/rebel-sweep"
+bench_decisions = 40
+checkpoint_minutes = 25.0
+
+[az_column]
+# 600 games at @256 is ~40 min on the laptop; per-card tables are tight well before that, and
+# the ReBeL columns have fewer games anyway.
+games = 600
+chunk = 250
+eval_batch = 32
+
+[[runs]]
+name = "baseline"
+
+# A depth-2 solve is ~18x a depth-1 solve (3.3 s against 0.18 s at K = 16, measured), so its
+# matches and its analysis corpus are cut to fit the same wall clock as the others.
+[[runs]]
+name = "depth2"
+set = { "env.subgame_params.max_depth" = 2, "eval.games" = 12, "eval.final_games" = 40, "analysis.games" = 40 }
+
+# K = 32 is 4x the worlds of K = 16 (~0.6 s a solve).
+[[runs]]
+name = "k32"
+set = { "env.particles" = 32, "eval.games" = 16, "eval.final_games" = 60, "analysis.games" = 120 }

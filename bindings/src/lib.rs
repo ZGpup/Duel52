@@ -278,21 +278,37 @@ impl PyGame {
     /// here because it is what fixes `obs_dim`: analysing a checkpoint trained at 21
     /// (`FINDINGS.md` F3.1, and every Phase 4 run) through a `Game` built at the default 16
     /// would hand the network an observation of the wrong width.
+    ///
+    /// `rules_file` names a `configs/rules/*.toml` and takes the place of `variant`, exactly
+    /// as `--config` does on the CLI. Passing both is an error.
     #[new]
-    #[pyo3(signature = (variant="split", seed=0, two_power=None, stalemate_quiet_plies=None, encoding_slots=None))]
+    #[pyo3(signature = (variant=None, seed=0, two_power=None, stalemate_quiet_plies=None, encoding_slots=None, rules_file=None))]
     fn new(
-        variant: &str,
+        variant: Option<&str>,
         seed: u64,
         two_power: Option<&str>,
         stalemate_quiet_plies: Option<u32>,
         encoding_slots: Option<usize>,
+        rules_file: Option<&str>,
     ) -> PyResult<PyGame> {
-        let v = Variant::parse(variant).ok_or_else(|| {
-            PyValueError::new_err(format!(
-                "unknown variant {variant:?} (expected base, split or mirrored)"
-            ))
-        })?;
-        let mut config = GameConfig::preset(v);
+        let mut config = match (variant, rules_file) {
+            (Some(_), Some(_)) => {
+                return Err(PyValueError::new_err(
+                    "pass variant or rules_file, not both: the rules file names its own variant",
+                ))
+            }
+            (_, Some(path)) => GameConfig::from_config_file(std::path::Path::new(path))
+                .map_err(PyValueError::new_err)?,
+            (v, None) => {
+                let variant = v.unwrap_or("split");
+                let v = Variant::parse(variant).ok_or_else(|| {
+                    PyValueError::new_err(format!(
+                        "unknown variant {variant:?} (expected base, split or mirrored)"
+                    ))
+                })?;
+                GameConfig::preset(v)
+            }
+        };
         if let Some(tp) = two_power {
             config.two_power = TwoPower::parse(tp).ok_or_else(|| {
                 PyValueError::new_err(format!(
@@ -679,6 +695,92 @@ impl PyGame {
         Ok(PyGame {
             state: self.state.determinize(p, &mut rng),
         })
+    }
+
+    /// Sample a world consistent with **public** information only (ReBeL's uniform prior):
+    /// both hands, every face-down card whoever knows it, pile order and the removed cards
+    /// are redealt; who-knows-what is kept.
+    #[pyo3(signature = (seed=0))]
+    fn determinize_public(&self, seed: u64) -> PyGame {
+        let mut rng = Rng::new(seed);
+        PyGame {
+            state: self.state.determinize_public(&mut rng),
+        }
+    }
+
+    /// This world with `owner`'s colour deck taken from `other` (split variants only).
+    /// `engine/src/pbs.rs`.
+    fn splice(&self, other: &PyGame, owner: &str) -> PyResult<PyGame> {
+        let p = parse_player(owner)?;
+        if !self.state.config.variant.is_split() {
+            return Err(PyValueError::new_err("splice needs a split-deck variant"));
+        }
+        if self.state.public_key() != other.state.public_key() {
+            return Err(PyValueError::new_err("splice of two different public positions"));
+        }
+        Ok(PyGame {
+            state: self.state.splice(&other.state, p),
+        })
+    }
+
+    /// Hash of everything both players can see (`engine/src/pbs.rs`).
+    fn public_key(&self) -> u64 {
+        self.state.public_key()
+    }
+
+    /// Hash of `player`'s information set (`engine/src/pbs.rs`).
+    fn info_key(&self, player: &str) -> PyResult<u64> {
+        Ok(self.state.info_key(parse_player(player)?))
+    }
+
+    /// Zero-sum terminal utility for P0 on -1..1 (a draw is 0).
+    fn utility_p0(&self) -> f32 {
+        self.state.zero_sum_utility_p0()
+    }
+
+    /// The policy-head index of every legal action, in `legal_actions()` order.
+    fn legal_encoded(&self) -> Vec<usize> {
+        self.state
+            .legal_actions()
+            .iter()
+            .map(|a| encode::encode_action(a, &self.state))
+            .collect()
+    }
+
+    /// Play every forced decision (one legal action) and return the indices applied, so a
+    /// recorded game stays replayable.
+    fn advance_forced(&mut self) -> Vec<usize> {
+        duel52_engine::pbs::advance_forced(&mut self.state)
+    }
+
+    /// The deal this game started from: a fresh `Game` with the same config and seed.
+    fn initial(&self) -> PyGame {
+        PyGame {
+            state: GameState::new(self.state.config, self.state.seed),
+        }
+    }
+
+    /// Append this finished game to a `duel52-play/1` JSONL record (`engine/src/record.rs`),
+    /// so it replays in `duel52 replay` and feeds `duel52 analyze --from-records`. `moves` are
+    /// the indices into `legal_actions()` chosen at every node from the deal, forced nodes
+    /// included. The record is verified by replaying it before it is written.
+    #[pyo3(signature = (path, moves, opponent=None))]
+    fn append_record(&self, path: &str, moves: Vec<usize>, opponent: Option<String>) -> PyResult<()> {
+        use duel52_engine::record::GameRecord;
+        if !self.state.outcome.is_over() {
+            return Err(PyValueError::new_err("only a finished game can be recorded"));
+        }
+        let rec = GameRecord::new(
+            self.state.config,
+            self.state.seed,
+            Player::P0,
+            opponent,
+            moves,
+            self.state.outcome,
+        );
+        rec.walk(|_, _, _| {}).map_err(PyValueError::new_err)?;
+        rec.append_to(std::path::Path::new(path))
+            .map_err(PyRuntimeError::new_err)
     }
 
     /// Ask a **freshly built** ladder agent what it would do here, as an index into
@@ -1531,6 +1633,291 @@ impl PyGameBatch {
     }
 }
 
+// ================================================================= ReBeL worlds ==
+
+/// A batch of sampled worlds for ReBeL subgame building (`py/duel52/rebel/builder.py`).
+///
+/// Holds the `GameState`s on the Rust side so a subgame of thousands of worlds never becomes
+/// thousands of Python objects. Every bulk method releases the GIL and splits the work over
+/// threads; results come back as little-endian `bytes` for `numpy.frombuffer` (the extension
+/// is abi3, so it does not link numpy).
+#[pyclass(name = "WorldSet", module = "duel52._engine")]
+pub struct PyWorldSet {
+    worlds: Vec<GameState>,
+}
+
+fn le_bytes<'py, T: Copy>(py: Python<'py>, v: &[T]) -> Bound<'py, pyo3::types::PyBytes> {
+    // Plain integers and floats, little-endian on every platform this project targets.
+    let raw = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) };
+    pyo3::types::PyBytes::new(py, raw)
+}
+
+fn thread_count(threads: usize, work: usize) -> usize {
+    let t = if threads == 0 {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
+    } else {
+        threads
+    };
+    t.clamp(1, work.max(1))
+}
+
+/// `f(i)` for every `i < n`, over `threads` scoped threads, results in index order.
+fn par_map<T: Send, F: Fn(usize) -> T + Sync>(n: usize, threads: usize, f: F) -> Vec<T> {
+    let t = thread_count(threads, n);
+    if t <= 1 || n < 64 {
+        return (0..n).map(f).collect();
+    }
+    let chunk = n.div_ceil(t);
+    let mut parts: Vec<Vec<T>> = Vec::new();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..t)
+            .map(|k| {
+                let f = &f;
+                scope.spawn(move || {
+                    let lo = (k * chunk).min(n);
+                    let hi = ((k + 1) * chunk).min(n);
+                    (lo..hi).map(f).collect::<Vec<T>>()
+                })
+            })
+            .collect();
+        for h in handles {
+            parts.push(h.join().expect("a worker thread panicked"));
+        }
+    });
+    parts.into_iter().flatten().collect()
+}
+
+fn bytes_u32(b: &[u8]) -> PyResult<Vec<u32>> {
+    if b.len() % 4 != 0 {
+        return Err(PyValueError::new_err("expected a u32 buffer"));
+    }
+    Ok(b.chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+}
+
+/// Per-world keys, in world order.
+struct Keys {
+    public: Vec<u64>,
+    info0: Vec<u64>,
+    info1: Vec<u64>,
+    to_move: Vec<u8>,
+    terminal: Vec<u8>,
+    u0: Vec<f32>,
+}
+
+fn keys_of(worlds: &[GameState], threads: usize) -> Keys {
+    let rows = par_map(worlds.len(), threads, |i| {
+        let w = &worlds[i];
+        (
+            w.public_key(),
+            w.info_key(Player::P0),
+            w.info_key(Player::P1),
+            w.to_move.idx() as u8,
+            w.outcome.is_over() as u8,
+            if w.outcome.is_over() { w.zero_sum_utility_p0() } else { 0.0 },
+        )
+    });
+    let mut k = Keys {
+        public: Vec::with_capacity(rows.len()),
+        info0: Vec::with_capacity(rows.len()),
+        info1: Vec::with_capacity(rows.len()),
+        to_move: Vec::with_capacity(rows.len()),
+        terminal: Vec::with_capacity(rows.len()),
+        u0: Vec::with_capacity(rows.len()),
+    };
+    for (a, b, c, d, e, f) in rows {
+        k.public.push(a);
+        k.info0.push(b);
+        k.info1.push(c);
+        k.to_move.push(d);
+        k.terminal.push(e);
+        k.u0.push(f);
+    }
+    k
+}
+
+fn keys_dict<'py>(py: Python<'py>, d: &Bound<'py, PyDict>, k: &Keys) -> PyResult<()> {
+    d.set_item("public", le_bytes(py, &k.public))?;
+    d.set_item("info0", le_bytes(py, &k.info0))?;
+    d.set_item("info1", le_bytes(py, &k.info1))?;
+    d.set_item("to_move", le_bytes(py, &k.to_move))?;
+    d.set_item("terminal", le_bytes(py, &k.terminal))?;
+    d.set_item("u0", le_bytes(py, &k.u0))?;
+    Ok(())
+}
+
+#[pymethods]
+impl PyWorldSet {
+    #[new]
+    fn new(games: Vec<PyRef<'_, PyGame>>) -> PyWorldSet {
+        PyWorldSet {
+            worlds: games.iter().map(|g| g.state.clone()).collect(),
+        }
+    }
+
+    fn __len__(&self) -> usize {
+        self.worlds.len()
+    }
+
+    /// World `i` as a `Game`.
+    fn get(&self, i: usize) -> PyResult<PyGame> {
+        self.worlds
+            .get(i)
+            .map(|w| PyGame { state: w.clone() })
+            .ok_or_else(|| PyIndexError::new_err(format!("world {i} of {}", self.worlds.len())))
+    }
+
+    /// Every pairing `xs[i].splice(ys[j], owner)`, x-major: world `i * len(ys) + j`.
+    /// `owner` is the player whose deck comes from `ys`.
+    #[staticmethod]
+    #[pyo3(signature = (xs, ys, owner, threads=0))]
+    fn product(
+        py: Python<'_>,
+        xs: &PyWorldSet,
+        ys: &PyWorldSet,
+        owner: &str,
+        threads: usize,
+    ) -> PyResult<PyWorldSet> {
+        let p = parse_player(owner)?;
+        let (nx, ny) = (xs.worlds.len(), ys.worlds.len());
+        if nx == 0 || ny == 0 {
+            return Err(PyValueError::new_err("product of an empty world set"));
+        }
+        if !xs.worlds[0].config.variant.is_split() {
+            return Err(PyValueError::new_err("splice needs a split-deck variant"));
+        }
+        let key = xs.worlds[0].public_key();
+        if xs.worlds.iter().chain(&ys.worlds).any(|w| w.public_key() != key) {
+            return Err(PyValueError::new_err("product of worlds from different public positions"));
+        }
+        let worlds = py.detach(|| {
+            par_map(nx * ny, threads, |k| xs.worlds[k / ny].splice(&ys.worlds[k % ny], p))
+        });
+        Ok(PyWorldSet { worlds })
+    }
+
+    /// The worlds at `indices` (a u32 buffer), in that order.
+    fn select(&self, indices: &[u8]) -> PyResult<PyWorldSet> {
+        let idx = bytes_u32(indices)?;
+        let mut worlds = Vec::with_capacity(idx.len());
+        for i in idx {
+            worlds.push(
+                self.worlds
+                    .get(i as usize)
+                    .ok_or_else(|| PyIndexError::new_err(format!("world {i}")))?
+                    .clone(),
+            );
+        }
+        Ok(PyWorldSet { worlds })
+    }
+
+    /// Per-world keys: `public`, `info0`, `info1` (u64), `to_move`, `terminal` (u8), `u0`
+    /// (f32, the zero-sum utility for P0 where terminal).
+    #[pyo3(signature = (threads=0))]
+    fn keys<'py>(&self, py: Python<'py>, threads: usize) -> PyResult<Bound<'py, PyDict>> {
+        let k = py.detach(|| keys_of(&self.worlds, threads));
+        let d = PyDict::new(py);
+        keys_dict(py, &d, &k)?;
+        Ok(d)
+    }
+
+    /// Every child of every non-terminal world: one per legal action, each advanced past
+    /// forced decisions (`engine/src/pbs.rs::expand`). Returns `(info, children)` where `info`
+    /// holds `parent`, `legal_index`, `encoded` (u32 per child) plus the children's keys as in
+    /// [`PyWorldSet::keys`].
+    #[pyo3(signature = (threads=0))]
+    fn expand<'py>(
+        &self,
+        py: Python<'py>,
+        threads: usize,
+    ) -> PyResult<(Bound<'py, PyDict>, PyWorldSet)> {
+        let (parent, legal_index, encoded, children, keys) = py.detach(|| {
+            let per_world = par_map(self.worlds.len(), threads, |i| {
+                if self.worlds[i].outcome.is_over() {
+                    Vec::new()
+                } else {
+                    duel52_engine::pbs::expand(&self.worlds[i])
+                }
+            });
+            let mut parent = Vec::new();
+            let mut legal_index = Vec::new();
+            let mut encoded = Vec::new();
+            let mut children = Vec::new();
+            for (i, kids) in per_world.into_iter().enumerate() {
+                for c in kids {
+                    parent.push(i as u32);
+                    legal_index.push(c.legal_index as u32);
+                    encoded.push(c.encoded as u32);
+                    children.push(c.state);
+                }
+            }
+            let keys = keys_of(&children, threads);
+            (parent, legal_index, encoded, children, keys)
+        });
+        let d = PyDict::new(py);
+        d.set_item("parent", le_bytes(py, &parent))?;
+        d.set_item("legal_index", le_bytes(py, &legal_index))?;
+        d.set_item("encoded", le_bytes(py, &encoded))?;
+        keys_dict(py, &d, &keys)?;
+        Ok((d, PyWorldSet { worlds: children }))
+    }
+
+    /// Sparse observations: row `r` is world `indices[r]` seen by player `observers[r]`
+    /// (u32 and u8 buffers). Returns `indptr` (u32, rows + 1), `index` (u32) and `value`
+    /// (f32) in CSR form, plus `obs_dim`. The encoder is `engine/src/encode.rs`, as always.
+    #[pyo3(signature = (indices, observers, threads=0))]
+    fn encode_csr<'py>(
+        &self,
+        py: Python<'py>,
+        indices: &[u8],
+        observers: &[u8],
+        threads: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let idx = bytes_u32(indices)?;
+        if observers.len() != idx.len() {
+            return Err(PyValueError::new_err("indices and observers differ in length"));
+        }
+        if let Some(&bad) = idx.iter().find(|&&i| i as usize >= self.worlds.len()) {
+            return Err(PyIndexError::new_err(format!("world {bad} of {}", self.worlds.len())));
+        }
+        let dim = match self.worlds.first() {
+            Some(w) => encode::obs_dim(&w.config),
+            None => 0,
+        };
+        let rows = py.detach(|| {
+            par_map(idx.len(), threads, |r| {
+                let w = &self.worlds[idx[r] as usize];
+                let who = if observers[r] == 0 { Player::P0 } else { Player::P1 };
+                let mut dense = vec![0.0f32; dim];
+                encode::encode_observation(w, who, &mut dense);
+                let mut ix = Vec::new();
+                let mut vx = Vec::new();
+                for (j, &v) in dense.iter().enumerate() {
+                    if v != 0.0 {
+                        ix.push(j as u32);
+                        vx.push(v);
+                    }
+                }
+                (ix, vx)
+            })
+        });
+        let mut indptr = Vec::with_capacity(rows.len() + 1);
+        let mut index = Vec::new();
+        let mut value = Vec::new();
+        indptr.push(0u32);
+        for (ix, vx) in rows {
+            index.extend_from_slice(&ix);
+            value.extend_from_slice(&vx);
+            indptr.push(index.len() as u32);
+        }
+        let d = PyDict::new(py);
+        d.set_item("indptr", le_bytes(py, &indptr))?;
+        d.set_item("index", le_bytes(py, &index))?;
+        d.set_item("value", le_bytes(py, &value))?;
+        d.set_item("obs_dim", dim)?;
+        Ok(d)
+    }
+}
+
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__doc__", "Rust engine for Duel 52. Imported via the `duel52` package.")?;
@@ -1538,6 +1925,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyGame>()?;
     m.add_class::<PyGameBatch>()?;
     m.add_class::<PyAgent>()?;
+    m.add_class::<PyWorldSet>()?;
     m.add_function(wrap_pyfunction!(random_play_stats, m)?)?;
     m.add_function(wrap_pyfunction!(power_reference, m)?)?;
     m.add_function(wrap_pyfunction!(ladder_agents, m)?)?;

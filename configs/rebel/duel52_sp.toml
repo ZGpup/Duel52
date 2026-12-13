@@ -1,0 +1,78 @@
+# ReBeL on Duel 52 — the sweep baseline. Keys and nesting follow facebookresearch/rebel's
+# conf/c02_selfplay/liars_sp.yaml (py/duel52/rebel/config.py says what differs and why).
+#
+#   .venv/bin/python -m duel52.rebel check --config configs/rebel/duel52_sp.toml
+#   .venv/bin/python -m duel52.rebel bench --config configs/rebel/duel52_sp.toml
+#   .venv/bin/python -m duel52.rebel run   --config configs/rebel/duel52_sp.toml --run-dir runs/rebel-baseline
+#
+# The sweep (configs/rebel/sweep.toml) runs this file three times, varying max_depth and K.
+
+seed = 1
+decrease_lr_every = 400          # epochs; halve the LR at 399, 799 (rebel)
+decrease_lr_times = 2
+grad_clip = 5.0
+exploit = true                   # exact exploitability is Leduc-only; on Duel 52 the
+exploit_every = 20               # checkpoint match against AlphaZero takes its place ([eval])
+train_gen_ratio = 4.0            # each example used ~4 times at most (rebel's throttle)
+loss = "huber"
+max_epochs = 10000               # run.hours stops first
+create_validation_set_every = 100
+task = "selfplay"
+
+[optimizer]
+classname = "Adam"
+kwargs = { lr = 3e-4 }
+
+[env]
+game = "duel52"
+rules_file = "configs/rules/canonical.toml"
+encoding_slots = 21
+# rebel enumerates hands (num_dice/num_faces); Duel 52 cannot, so beliefs are K sampled hidden
+# states per player at every root, uniform over what is consistent (K² worlds per subgame).
+particles = 16
+random_action_prob = 0.25
+sample_leaf = true
+belief_mode = "uniform"
+
+[env.subgame_params]
+num_iters = 64                   # rebel: 1024; each iteration here costs a net call per leaf
+max_depth = 1                    # decisions (forced nodes skipped)
+use_cfr = true                   # rebel's yaml leaves this unset, i.e. fictitious play
+linear_update = true
+
+[selfplay]
+network_sync_epochs = 1
+dump_dataset_every_epochs = 0
+cpu_gen_threads = 6              # actor processes; 2 more cores go to the eval workers
+solves_per_shard = 32
+
+[model]
+name = "lane"
+init_from = "models/duel52-split-az-32c24h.d52nn"   # trunk + value head; belief weights start at 0
+
+[data]
+train_epoch_size = 8192          # `bench` / `sweep` replace this so 10 epochs ≈ 25 minutes
+train_batch_size = 32            # examples (solves); ~32 rows each
+
+[replay]
+capacity = 60000
+
+[eval]
+opponent = "netmcts:models/duel52-split-az-32c24h.d52nn@256"
+games = 32
+final_games = 100
+workers = 2
+progress_opponent = "ismcts:200"
+progress_games = 16
+seed = 700000001
+every_checkpoints = 1
+
+[analysis]
+dataset = "rebel-sweep"
+games = 200
+first_seed = 900000001
+
+[run]
+hours = 2.0
+device = "auto"
+checkpoint_every = 10

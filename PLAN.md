@@ -9,18 +9,25 @@ Two questions, and the engine and the bot exist only to answer them.
 2. **Is the game balanced?** Is the first player favoured, are the thirteen card powers worth
    comparable amounts, and does the win condition reward a degenerate strategy?
 
-Status
+The insight is the deliverable. The bot is the instrument, and a slightly weaker agent whose
+play can be explained is worth more here than a stronger one that cannot.
 
-| Phase                          | State                                                                                                                                                                               |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Specification               | Done                                                                                                                                                                                |
-| 1. Engine and rules validation | Done                                                                                                                                                                                |
-| 2. Hand written baselines      | Done, and now retired as a benchmark                                                                                                                                                |
-| 3. Neural self play loop       | Done                                                                                                                                                                                |
-| 4. Scale up                    | Done. Four laptop runs, the fourth a from scratch architecture change; then the rented run — 24 h on 32 cores, `128 × 6` from noise, **+190 Elo** and the current default |
-| 5. Extract the insight         | Started early, partly banked, and now the critical path                                                                                                                             |
-| 6. Verification                | Not started                                                                                                                                                                         |
-| 7. R-NaD                       | Built beside AlphaZero and tested on the laptop; the three-hour GPU run is next. Item 8                                                                                             |
+That framing decides priority throughout this file. Training compute is worth spending only
+when agent strength is the thing blocking a question, and right now it mostly is not.
+
+## Status
+
+| Phase | State |
+|---|---|
+| 0. Specification | Done |
+| 1. Engine and rules validation | Done |
+| 2. Hand written baselines | Done, and now retired as a benchmark |
+| 3. Neural self play loop | Done |
+| 4. Scale up | Done. Four laptop runs, the fourth a from scratch architecture change; then the rented run — 24 h on 32 cores, `128 × 6` from noise, **+190 Elo** and the current default |
+| 5. Extract the insight | Started early, partly banked, and now the critical path |
+| 6. Verification | Not started |
+| 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h; next a longer `baseline`. Item 9 |
 
 ## What is done
 
@@ -693,6 +700,39 @@ and writes a target-net checkpoint that `netsample` plays.
 
   `check` now warns below 5, and `bench` prints both numbers for a machine's step rate.
 - **The value head's targets leave ±1** — to ±1.6 in those runs — so `value_head = linear` stays.
+
+### 9. ReBeL, a search-based equilibrium learner
+
+**Status: built 2026-12-11 on branch `rebel`; validated on Leduc; first Duel 52 sweep run
+2026-12-12 (7.0 h) — `FINDINGS.md` F9.1: `baseline` reaches 0.290 ± 0.081 against
+`split-az-32c24h@256` in 2 h, `k32` 0.033 and `depth2` 0.000, and at equal training data the
+three look alike.** ReBeL (Brown et al. 2020) adds what
+AlphaZero and R-NaD lack together: test-time search whose fixed point is an equilibrium, by
+solving depth-limited subgames over public belief states with CFR and a PBS value net.
+
+What was built, and the calls made:
+
+- **Sampled beliefs** (owner's call): K hidden states per player drawn uniformly among the
+  consistent ones at every root; K² spliced worlds. ReBeL enumerates hands; Duel 52 cannot.
+  [ASSUMED] uniform roots are close enough to be worth measuring — Leduc's
+  `propagate`-vs-`uniform` comparison is the price tag.
+- **rebel's structure**: `liars_sp.yaml`'s keys, its epoch / throttle / LR schedule /
+  validation snapshots, and `epoch{N}.ckpt` + `.torchscript` every 10 epochs.
+- **Measurement**: exact exploitability on Leduc; on Duel 52 a seat-paired match against
+  `split-az-32c24h@256` at every checkpoint and the witness bound it implies; at the end of a
+  run a 100-game match and an analysis corpus beside AlphaZero in `analysis/rebel-sweep`.
+- **The sweep**: baseline (depth 1, K = 16, 64 linear-CFR iterations, warm start from
+  `split-az-32c24h`), `depth2`, `k32` — one factor at a time. `configs/rebel/sweep.toml`.
+
+Answered by the sweep: the value net does learn to read the belief summaries with uniform
+roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
+
+1. **A longer `baseline`** — still climbing at epoch 50 and data-starved; the cheapest next
+   result is the same config for 8 h, resumed from `runs/rebel-sweep/baseline`.
+2. **Depth at equal data**: `baseline`'s final net searched at depth 2, and `depth2`'s at
+   depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
+   whether its 37% mixed roots are an unconverged solve.
+3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
 
 ## Held in reserve
 

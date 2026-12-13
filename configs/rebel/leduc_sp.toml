@@ -1,0 +1,59 @@
+# ReBeL on Leduc poker — the validation run. Leduc is small enough that exploitability is
+# exact, so this is where the solver, the PBS value net, the trainer and the TorchScript
+# checkpoints are checked against a known answer before any Duel 52 number is trusted.
+#
+#   .venv/bin/python -m duel52.rebel run --config configs/rebel/leduc_sp.toml --run-dir runs/rebel-leduc
+#   .venv/bin/python -m duel52.rebel exploit --config configs/rebel/leduc_sp.toml \
+#       --checkpoint runs/rebel-leduc/ckpt/epoch40.torchscript
+#
+# belief_mode = "propagate" is rebel's exact belief propagation; "uniform" is what the Duel 52
+# agent does. Run both to price the uniform-roots approximation.
+
+seed = 3
+exploit = true
+exploit_every = 10
+train_gen_ratio = 8.0
+create_validation_set_every = 20
+loss = "huber"
+
+[optimizer]
+classname = "Adam"
+kwargs = { lr = 1e-3 }
+
+[env]
+game = "leduc"
+random_action_prob = 0.25
+sample_leaf = true
+belief_mode = "propagate"
+
+[env.subgame_params]
+num_iters = 256
+max_depth = 2
+
+[selfplay]
+cpu_gen_threads = 4
+solves_per_shard = 64
+
+[model]
+name = "toy"
+width = 128
+blocks = 2
+value_hidden = 128
+
+[data]
+train_epoch_size = 2048
+train_batch_size = 64
+
+[replay]
+capacity = 50000
+
+[eval]
+opponent = ""
+
+[analysis]
+games = 0
+
+[run]
+hours = 0.25
+device = "cpu"
+checkpoint_every = 10
