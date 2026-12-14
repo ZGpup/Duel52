@@ -27,7 +27,7 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
 | 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
-| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Now plays any ruleset as `rebel:<path>.d52nn` through a Rust port of the search, held to Python's by a parity test (F9.2). Next a longer `baseline`. Item 9 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Now plays any ruleset as `rebel:<path>.d52nn` through a Rust port of the search, held to Python's by a parity test (F9.2). On `base`, 3 h reach 0.535 ± 0.093 vs `base-az-32c24h@256`, and on `traps` 0.32 (F9.3). Next a longer `baseline`. Item 9 |
 
 ## What is done
 
@@ -751,9 +751,14 @@ roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
    depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
    whether its 37% mixed roots are an unconverged solve.
 3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
-4. **A ReBeL run on `base`**, warm-started from `base-az-32c24h`, so the base game has all three
-   learners. Watch for the thinner late roots: if they matter, K should scale with how many
-   pairs survive.
+4. ~~**A ReBeL run on `base`**~~ **Done 2026-12-13 (F9.3):** 3 h from `base-az-32c24h`,
+   **0.535 ± 0.093** against it at 256 sims, falling to ~0.30 from 512 sims up. A traps run
+   (`two-blast-four-bomb`, from `traps-az-32c24h`) beside it reached 0.32 and plateaued by
+   epoch 40 with more data than base. Not yet tested: whether the thinner late base roots
+   matter (K scaled to surviving pairs).
+5. **Depth 2 on traps.** F9.3 [ASSUMED] that traps stalls because a trap's payoff lands past a
+   one-decision horizon. Run traps' epoch 144 at `depth:2` against `traps-az-32c24h@256`, then
+   train at depth 2 if that helps.
 
 ## Held in reserve
 

@@ -1,0 +1,79 @@
+# ReBeL on the shared-deck `base` rules — PLAN.md item 9, open question 4 — 3 hours on 6 of the
+# 12-core laptop's cores, run beside `split-3h.toml` (the other 6). The same recipe as
+# `split-3h.toml` (F9.1's `baseline`: depth 1, K = 16, 64 linear-CFR iterations), warm-started
+# from `base-az-32c24h` and measured against it, so the base game has all three learners.
+#
+#   .venv/bin/python -m duel52.rebel run --config configs/rebel/base-3h.toml --run-dir runs/rebel-base-3h
+#
+# train_epoch_size from `bench --set selfplay.cpu_gen_threads=4` on 2026-12-13 (Apple M6,
+# 0.060 s / solve at 5,382 worlds), so 10 epochs ≈ 25 minutes.
+# ⚠️ Base roots keep fewer of the K² pairs late in the game (F9.2: 0.43 of K² from 70 actions
+# in). K stays 16 here so the two runs differ in the rules only.
+
+seed = 32
+decrease_lr_every = 400
+decrease_lr_times = 2
+grad_clip = 5.0
+exploit = true
+exploit_every = 20
+train_gen_ratio = 4.0
+loss = "huber"
+max_epochs = 10000
+create_validation_set_every = 100
+task = "selfplay"
+
+[optimizer]
+classname = "Adam"
+kwargs = { lr = 3e-4 }
+
+[env]
+game = "duel52"
+rules_file = "configs/rules/base.toml"
+encoding_slots = 21
+particles = 16
+random_action_prob = 0.25
+sample_leaf = true
+belief_mode = "uniform"
+
+[env.subgame_params]
+num_iters = 64
+max_depth = 1
+use_cfr = true
+linear_update = true
+
+[selfplay]
+network_sync_epochs = 1
+dump_dataset_every_epochs = 0
+cpu_gen_threads = 4
+solves_per_shard = 32
+
+[model]
+name = "lane"
+init_from = "models/duel52-base-az-32c24h.d52nn"
+
+[data]
+train_epoch_size = 23808
+train_batch_size = 32
+
+[replay]
+capacity = 60000
+
+[eval]
+opponent = "netmcts:models/duel52-base-az-32c24h.d52nn@256"
+games = 32
+final_games = 100
+workers = 2
+progress_opponent = "ismcts:200"
+progress_games = 16
+seed = 700000001
+every_checkpoints = 1
+
+[analysis]
+dataset = "rebel-base-3h"
+games = 200
+first_seed = 900000001
+
+[run]
+hours = 3.0
+device = "auto"
+checkpoint_every = 10
