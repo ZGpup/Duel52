@@ -6,10 +6,10 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done
 Phase 2 delivered five agents, determinization, a frozen Elo ladder and the first strategic
 measurements (`FINDINGS.md` F2). Phase 3 delivered the encoders, the network, the inference
 path, `netmcts`, and the AZ loop around them; `configs/train-fast.toml` ran for 1.94 hours and
-produced `models/duel52-split-gen016.d52nn`, **+495 Elo clear of `ismcts:800`** (F3.7). The
+produced `runs/third/checkpoints/gen016.d52nn`, **+495 Elo clear of `ismcts:800`** (F3.7). The
 owner has played the engine and found no rules errors, which closes the last Phase 1 item.
 
-**The one number that sets Phase 4's agenda: the owner beats gen016, 5–0.** It is +1476 Elo on
+**The one number that sets Phase 4's agenda: the owner beats split-az-third, 5–0.** It is +1476 Elo on
 a ladder whose anchor is `random`, and it has not taken a game off the one human who has played
 it, at `@4096` and `@8192`. Ladder Elo is *internal* — it measures the distance to five
 hand-written agents, and nothing in it says how far that is from good play. The human result is
@@ -73,7 +73,7 @@ The only phase that needed meaningful owner input, and it is closed.
       win rate, how often games reach the stalemate cutoff, across all three variants —
       logged as `FINDINGS.md` F1, 1.2M games
 - [x] **Exit criterion:** the owner plays the CLI and finds no rules errors — **confirmed
-      2026-09-04**, including games against `netmcts:gen016`, which is a much better rules
+      2026-09-04**, including games against `netmcts:split-az-third`, which is a much better rules
       test than a random opponent because a wrong ruling shows up as an opponent doing
       something that looks *wrong* rather than as noise. No rules errors reported.
 
@@ -205,7 +205,7 @@ work, and they now live in Phase 6, where the tripwire that needs them lives too
       logits — so **every checkpoint and shard written before 2026-09-03 is refused and
       `runs/` from before that date cannot be resumed.** The third run, the first in which a
       draw is not an available strategy, is F3.7: 57,000 games, 19 generations, 1.94 h,
-      13 promotions, `models/duel52-split-gen016.d52nn` published with full provenance in
+      13 promotions, `runs/third/checkpoints/gen016.d52nn` published with full provenance in
       `models/README.md`. Zero draws in every generation's self-play.
 - [x] **Deliverable:** a trained agent that clearly beats the Phase 2 ladder, with an Elo
       table — F3.7, **+495 Elo** clear of `ismcts:800` on one twelfth its simulation budget,
@@ -294,7 +294,7 @@ things F3.8 identified as the first run's actual ceiling fixed first.
 
 **Exit criteria**, in the order they should be checked:
 
-1. The new net beats `netmcts:gen016@256` head-to-head by **≥ 0.70** over 400 games at equal
+1. The new net beats `netmcts:split-az-third@256` head-to-head by **≥ 0.70** over 400 games at equal
    simulations (≈ +150 Elo). Below that, the run did not buy anything and §4.8 applies.
 2. **It takes at least one game off the owner** in a recorded six-game series (§4.0). This is
    the criterion that matters, and it is deliberately a low bar: against a 0–5 record, one win
@@ -365,8 +365,8 @@ position lookup and an append.
 ```bash
 for s in 101 102 103; do
   ./target/release/duel52 play --encoding-slots 21 --as p0 --seed $s \
-      --record games/owner-vs-gen016.jsonl \
-      --opponent netmcts:models/duel52-split-gen016.d52nn@4096
+      --record games/owner-vs-split-az-third.jsonl \
+      --opponent netmcts:runs/third/checkpoints/gen016.d52nn@4096
 done   # then the same three seeds with --as p1
 ```
 
@@ -400,7 +400,7 @@ Worth being blunt about the tiers, because the intuitive answer is the wrong one
       checkpoint on them: does the value head still think it is winning at the node where it
       actually lost? Seconds to run, and it never goes stale.
 - [ ] **[code, optional] Disagreement mining — the automatic version, and it scales.** The
-      human is a slow labeller. Run gen016 self-play and, at each decision, compute both the
+      human is a slow labeller. Run split-az-third self-play and, at each decision, compute both the
       `@64` and the `@4096` choice; log the positions where they disagree by a wide visit
       margin. That is thousands of labelled policy errors overnight on the Mac, for free, and
       it directly measures how much of a teacher `selfplay.sims` is buying. It finds bucket
@@ -518,17 +518,17 @@ magic number: promote when the decisive score's lower 80% bound clears 0.5, i.e.
 
 **2. Replace the saturated reference panel — this is the most valuable single change.** By
 generation 19 the panel read `random=1.000 greedy=1.000` (see `runs/third.log`): it could
-detect a catastrophe and nothing else. **gen016 is now available as a fixed external
+detect a catastrophe and nothing else. **split-az-third is now available as a fixed external
 opponent**, and a score against a frozen strong agent, tracked per generation, is precisely
 the instrument §4.8's tripwire 2 needs:
 
 ```toml
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen016.d52nn@64"]
+reference = ["random", "greedy", "netmcts:runs/third/checkpoints/gen016.d52nn@64"]
 reference_games = 300
 ```
 
 Keep `random` and `greedy` — they are cheap and their saturation is itself information. The
-gen016 column is the run's headline chart: rising monotonically means the loop is working;
+split-az-third column is the run's headline chart: rising monotonically means the loop is working;
 flat-or-falling while the mirror gate keeps passing is the exploitability signature. When the
 new net saturates *that* too (score ≥ 0.95 for several generations), freeze the current best
 as a second reference and add it. Note the panel is a **veto, never a target**.
@@ -540,7 +540,7 @@ step is the cheapest large gain (+141 Elo) and the return per 4× halves above 1
 close to linear: 4× the sims is 4× the self-play time.
 
 **4. `net.blocks` 3 → 6, `net.width` unchanged at 128 — and depth is not free.** Only 10.5% of
-gen016's 949k parameters are in the residual trunk; 58% is the input projection and 30% the
+split-az-third's 949k parameters are in the residual trunk; 58% is the input projection and 30% the
 policy head, both pinned by `obs_dim` and `action_dim` (F3.8). Parameter accounting says
 depth is much the better buy than width, and it is — but F3.8 counted parameters, and the
 sparse-input trick means parameters are not what inference costs. Measured (F3.11, 128 games,
@@ -548,7 +548,7 @@ sparse-input trick means parameters are not what inference costs. Measured (F3.1
 
 | trunk | params | decisions/sec | self-play throughput |
 |---|---:|---:|---:|
-| 128 × 3 — gen016 | 949k | 1078 | 1.00× |
+| 128 × 3 — split-az-third | 949k | 1078 | 1.00× |
 | **128 × 6** | 1,049k | 721 | **0.67×** |
 | 128 × 10 | 1,182k | 471 | 0.44× |
 | 256 × 3 | 2,093k | 324 | 0.30× |
@@ -582,7 +582,7 @@ same reason (clean value targets), so 18% is not obviously wrong. If Stage 1 lea
 compute, that is the cheapest ablation on the list — one short run at 40 against one at 24.
 
 **7. Watch the value head, because it is the half that stopped learning.** The owner's
-description of gen016 — reasonable move to move, no long-term plan, occasional obviously bad
+description of split-az-third — reasonable move to move, no long-term plan, occasional obviously bad
 plays even at 8192 simulations — has an exact signature in `runs/third/log.jsonl`:
 
 | gen | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 |
@@ -616,7 +616,7 @@ The levers are not the same as the policy's, and one of them cuts the other way:
 
 ⚠️ **This changes seven things at once, which means a failure will not say which one caused
 it.** That is a deliberate trade — the run is a scale-up, not an ablation — and the mitigation
-is the per-generation gen016 column from change 2 plus the held-out value MSE from change 7,
+is the per-generation split-az-third column from change 2 plus the held-out value MSE from change 7,
 which together say *during* the run whether it is working. If it is not, §4.5 Stage 4 runs the
 grid.
 
@@ -644,7 +644,7 @@ check rather than assume.
 the same games. Three things:
 
 1. **It makes a class of error impossible instead of merely unlikely.** `FINDINGS.md` F4.3
-   measures gen022 spending real capacity on an arbitrary preference for lane 3: the opening
+   measures split-az-fourth spending real capacity on an arbitrary preference for lane 3: the opening
    prior splits .320 / .277 / .403 where it must be .333 each, lane 3 outranks lane 1 in 24 of
    24 seeds, and the top second action changes *verb* with the lane in 38 of 128 probes. Every
    parameter doing that is a parameter not doing something useful.
@@ -655,10 +655,10 @@ the same games. Three things:
    compute and zero extra RAM**.
 3. **A free regression metric.** F4.3's last row — does the top second action agree across the
    three lanes — costs about two minutes, needs no opponent and no ladder, and already reads
-   2/43 → 6/43 → 28/43 across the untrained net, gen016 and gen022.
+   2/43 → 6/43 → 28/43 across the untrained net, split-az-third and split-az-fourth.
 
-**It is a training-data transform and changes nothing else.** No layout hash moves, gen022 and
-gen016 stay loadable, every existing `.d52sp` shard stays valid, and the engine plays exactly
+**It is a training-data transform and changes nothing else.** No layout hash moves, split-az-fourth and
+split-az-third stay loadable, every existing `.d52sp` shard stays valid, and the engine plays exactly
 the game it played yesterday. That is what makes this cheap.
 
 **[code, ~120 lines] Where it goes.**
@@ -720,11 +720,11 @@ And the regression metric is a command rather than a procedure — `python -m du
 two seconds, no opponent. It reproduces `FINDINGS.md` F4.3's published rows exactly by an
 independent route, which is also a third check on the tables.
 
-**Stage 0b — the three-hour run.** `configs/train-3h.toml`, warm-started from gen022:
+**Stage 0b — the three-hour run.** `configs/train-3h.toml`, warm-started from split-az-fourth:
 
 ```bash
 .venv/bin/python -m duel52.train run --config configs/train-3h.toml \
-    --run-dir runs/fifth --init-from models/duel52-split-gen022.d52nn
+    --run-dir runs/fifth --init-from runs/fourth/checkpoints/gen006.d52nn
 ```
 
 Four differences from `train-2h.toml`, and only the first is experimental:
@@ -736,9 +736,9 @@ Four differences from `train-2h.toml`, and only the first is experimental:
 3. `lr_schedule = [[0, 1.0], [5, 0.25], [9, 0.0625]]` — keyed to the twelve generations it will
    finish rather than to the backstop, per Stage 0's own note. Stage 0's last tier arrived at
    generation 7 of 8 and froze it.
-4. `gate.reference`'s third entry becomes `netmcts:models/duel52-split-gen022.d52nn@256`, the
+4. `gate.reference`'s third entry becomes `netmcts:runs/fourth/checkpoints/gen006.d52nn@256`, the
    frozen incumbent, so the per-generation column measures progress past the *shipped* agent
-   rather than past a checkpoint gen022 already beat.
+   rather than past a checkpoint split-az-fourth already beat.
 
 Everything else holds: `sims = 256`, `games = 1200`, `epochs_per_generation = 0.9`, the
 `128 × 3` trunk (pinned by the warm start, as in Stage 0), the learning rate, the gate.
@@ -758,16 +758,16 @@ Everything else holds: `sims = 256`, `games = 1200`, `epochs_per_generation = 0.
   scaling at *play* time. Used as a teacher, 64 → 256 returned +81 (F4.1) — a bit over half the
   play-time figure. There is no measurement at all of teacher depth above 256.
 - **The measurement that should decide it has now been run, and it says no.** §4.7's repeated
-  search-scaling sweep on gen022 — `FINDINGS.md` **F4.4**, 2026-09-05, 300 games a step, 45
-  minutes on 8 cores. gen022 does **not** absorb more search than gen016 did: +222 / +144 /
-  +139 / +104 against F3.8's +252 / +141 / +156 / +69, every step inside gen016's interval and
+  search-scaling sweep on split-az-fourth — `FINDINGS.md` **F4.4**, 2026-09-05, 300 games a step, 45
+  minutes on 8 cores. split-az-fourth does **not** absorb more search than split-az-third did: +222 / +144 /
+  +139 / +104 against F3.8's +252 / +141 / +156 / +69, every step inside split-az-third's interval and
   the same +610 Elo end to end. So the teacher stays at 256 for the run *after* this one as
   well, and at F4.1's measured 56% teacher discount the 256 → 1024 step would buy about +78
   Elo of teacher quality in exchange for three quarters of the games.
 
 **Exit criteria.**
 
-- **The payoff:** head-to-head against gen022 at equal simulations, 400 games. F4.1's
+- **The payoff:** head-to-head against split-az-fourth at equal simulations, 400 games. F4.1's
   0.6150 ± 0.0474 is the number to read it against. This, not the symmetry metric, is what
   says the change was worth three hours.
 - **The mechanism:** F4.3's probe re-run on the new checkpoint. Opening lane marginals should
@@ -779,19 +779,19 @@ Everything else holds: `sims = 256`, `games = 1200`, `epochs_per_generation = 0.
 - **Not measured, and do not claim it:** what the lane bias costs in Elo. F4.3 is a measured
   defect, not a measured loss, and this run is the first thing that can price it.
 
-**Run, 2026-09-05. `FINDINGS.md` F4.5, shipped as `models/duel52-split-gen031.d52nn`.** Ten
+**Run, 2026-09-05. `FINDINGS.md` F4.5, shipped as `models/duel52-split-az-fifth.d52nn`.** Ten
 generations in 2.78 h — the wall clock ended it, not the gate — five promoted, generation 9
 shipped. Against every criterion above:
 
 | criterion | target | measured |
 |---|---|---|
-| payoff | beat F4.1's 0.6150 ± 0.0474 | **0.6162 ± 0.0475** vs gen022 at 256, 400 games (+82 Elo) |
+| payoff | beat F4.1's 0.6150 ± 0.0474 | **0.6162 ± 0.0475** vs split-az-fourth at 256, 400 games (+82 Elo) |
 | mechanism | opening prior → .333 each | .320/.277/.403 → **.328/.331/.341** |
 | mechanism | argmax agreement → ~128/128 | 82/128 → **114/128** |
 | diagnostic | held-out value MSE falls | **0.6355 → 0.5907**, monotone after generation 4 |
 
-Plus the two checks that were not asked for and should have been: gen031 is not merely a
-*flatter* policy (median top prior 0.384 against gen022's 0.380 — it is sharper), and F4.3's
+Plus the two checks that were not asked for and should have been: split-az-fifth is not merely a
+*flatter* policy (median top prior 0.384 against split-az-fourth's 0.380 — it is sharper), and F4.3's
 price-in-nats table falls from 0.195 to **0.016**. Both are in F4.5.
 
 ⚠️ **The last bullet stands and the run did not resolve it.** +82 is augmentation plus three
@@ -800,7 +800,7 @@ cannot divide them. Pricing the lane bias needs the ablation — the same config
 `lane_augment = false` — which is another three hours and is not scheduled.
 
 ⚠️ **The generation-1 tripwire above is aimed at the wrong row.** At generation 1 the argmax
-agreement read 86/128 against gen022's 82/128, which is inside noise and would have been read
+agreement read 86/128 against split-az-fourth's 82/128, which is inside noise and would have been read
 as "not wired up"; the policy-TV row had already moved 0.152 → 0.113. **Watch TV, not
 agreement, at generation 1** — TV is continuous, agreement is an argmax over near-ties and
 only breaks late. F4.5.
@@ -864,7 +864,7 @@ So `configs/train-big.toml`, for a 64-core box:
 [train]    batch_size = 1024, steps_per_generation = 2800, sample_stride = 2,
            buffer_generations = 6, buffer_samples = 6500000, lr = 2.0e-3 + schedule
 [gate]     games = 600, threshold = 0.52, sims = 256, min_decisive = 60,
-           reference = ["random", "greedy", "netmcts:models/duel52-split-gen016.d52nn@64"],
+           reference = ["random", "greedy", "netmcts:runs/third/checkpoints/gen016.d52nn@64"],
            reference_games = 300, reference_tolerance = 0.05, max_consecutive_refusals = 5
 [run]      generations = 60, hours = 24, seed = 2000000, threads = <measured>, engine = "..."
 ```
@@ -911,7 +911,7 @@ debugging on a metered box is the expensive way to do it.
       Four generations of a 20-game local run, including a `--resume` in the middle.
 - [x] **[not in the original list] `--init-from <checkpoint>`**, so a run can start from a
       shipped checkpoint instead of a random init. Needed because a two-hour laptop run cannot
-      reach gen016 from scratch — see §4.5 Stage 0 — and useful on the box for continuing a
+      reach split-az-third from scratch — see §4.5 Stage 0 — and useful on the box for continuing a
       run whose config changed. It refuses a checkpoint whose trunk disagrees with `[net]`:
       the shape comes from the checkpoint, which is correct on `--resume` and a trap here,
       where someone asking for 6 blocks while inheriting a 3-block checkpoint would silently
@@ -926,10 +926,10 @@ debugging on a metered box is the expensive way to do it.
 ### 4.5 The staged plan `[ ]`
 
 **Stage 0 — done, 2026-09-04, and it answers something.** `FINDINGS.md` F4.1: eight
-generations, and generation 6 beats gen016 by **0.615 ± 0.047 over 400 games at equal
+generations, and generation 6 beats split-az-third by **0.615 ± 0.047 over 400 games at equal
 simulations, about +81 Elo**. Change 3 is real and it is not enormous. On the frozen ladder it
 fits at +1788 ± 58 (F4.2) — a number that needs reading with care, because roughly three fifths
-of the apparent gain over gen016's +1476 is the larger search budget and a scale stretch rather
+of the apparent gain over split-az-third's +1476 is the larger search budget and a scale stretch rather
 than better weights. Three things for whoever starts Stage 2:
 
 - **`train.epochs_per_generation`, not `steps_per_generation`.** A constant step count is 4.1
@@ -948,7 +948,7 @@ The rest of this section is the original instructions, still current:
 
 ```bash
 .venv/bin/python -m duel52.train run --config configs/train-2h.toml \
-    --run-dir runs/fourth --init-from models/duel52-split-gen016.d52nn
+    --run-dir runs/fourth --init-from runs/third/checkpoints/gen016.d52nn
 ```
 
 The mechanical rehearsal this stage used to be — the config parses, the LR schedule fires, the
@@ -956,38 +956,38 @@ The mechanical rehearsal this stage used to be — the config parses, the LR sch
 Ctrl-C — is done and is covered by tests and by a four-generation smoke run. What is left is
 worth two hours because it is a measurement rather than a rehearsal.
 
-**It warm-starts from gen016 and it is `128 × 3` because of that.** From a random init, two
-hours at 256 simulations buys ~8,600 self-play games against the 57,000 that produced gen016,
+**It warm-starts from split-az-third and it is `128 × 3` because of that.** From a random init, two
+hours at 256 simulations buys ~8,600 self-play games against the 57,000 that produced split-az-third,
 so the run would finish weaker than the checkpoint it is being compared to and the comparison
 would measure the budget rather than the change. Warm-started, every generation's mirror gate
-*is* the comparison and the reference panel carries `netmcts:gen016@256` — equal simulations,
+*is* the comparison and the reference panel carries `netmcts:split-az-third@256` — equal simulations,
 which is exit criterion 1 measured every generation instead of once at the end.
 
 The price is that change 4 is not in it: 6 blocks cannot inherit a 3-block trunk. So Stage 0
-answers **does training on a 4× deeper teacher move gen016** — which is change 3, the one F3.8
+answers **does training on a 4× deeper teacher move split-az-third** — which is change 3, the one F3.8
 diagnosed as the first run's ceiling — and says nothing about depth. That is the right half to
 test first on a machine this size, because F3.11 prices depth at 0.67× the games and the games
 are what two hours is short of.
 
-Read it as: the gen016 column rising across generations is the loop working; flat while the
+Read it as: the split-az-third column rising across generations is the loop working; flat while the
 mirror gate keeps passing is the exploitability signature (§4.8 tripwire 2); the held-out value
-MSE falling is change 7 having been the right diagnosis. If the gen016 column is flat after
+MSE falling is change 7 having been the right diagnosis. If the split-az-third column is flat after
 eight generations, the teacher was not the binding constraint and `train-big.toml`'s 24 hours
 should be spent knowing that.
 
 **Stage 0b — three hours on the laptop, one experimental change: lane-permutation
 augmentation.** §4.2a has the justification, the code tasks, the config diff from
 `train-2h.toml` and the exit criteria; `FINDINGS.md` F4.3 is the measurement that motivates it.
-It warm-starts from gen022 and is `128 × 3` for the same reason Stage 0 was. Two things worth
+It warm-starts from split-az-fourth and is `128 × 3` for the same reason Stage 0 was. Two things worth
 lifting out of §4.2a here: **`selfplay.sims` stays at 256** — at a fixed budget a 4× teacher
 costs 4× the games, and games are what the plateaued value head needs — and §4.7's search
-scaling sweep should be run on gen022 *first*, because it is the measurement that decides the
+scaling sweep should be run on split-az-fourth *first*, because it is the measurement that decides the
 teacher depth for the run after this one.
 
-**Done, 2026-09-05 — `FINDINGS.md` F4.5, shipped as `models/duel52-split-gen031.d52nn`.**
+**Done, 2026-09-05 — `FINDINGS.md` F4.5, shipped as `models/duel52-split-az-fifth.d52nn`.**
 `configs/train-3h.toml` ran ten generations in 2.78 h and stopped on the wall clock;
 generation 9 was the last promotion and is the shipped file. It clears every exit criterion in
-§4.2a: **0.6162 ± 0.0475** against gen022 at equal simulations over 400 games (+82 Elo, the
+§4.2a: **0.6162 ± 0.0475** against split-az-fourth at equal simulations over 400 games (+82 Elo, the
 same margin the teacher uncap bought), the opening lane prior at .328 / .331 / .341, argmax
 agreement 82/128 → 114/128, and the held-out value MSE down 0.6355 → 0.5907. The table and the
 two caveats — that this does not *price* the lane bias, and that the generation-1 tripwire
@@ -996,7 +996,7 @@ should watch policy TV rather than argmax agreement — are in §4.2a.
 ```bash
 .venv/bin/python -m duel52.train check --config configs/train-3h.toml
 .venv/bin/python -m duel52.train run   --config configs/train-3h.toml --run-dir runs/fifth \
-    --init-from models/duel52-split-gen022.d52nn
+    --init-from runs/fourth/checkpoints/gen006.d52nn
 # after generation 1, and before walking away — this is the mechanism check, not a nicety.
 # Read the policy-TV row: the argmax row does not move for several generations.
 .venv/bin/python -m duel52.lanes --checkpoint runs/fifth/checkpoints/gen001.d52nn
@@ -1021,20 +1021,20 @@ python3 -m venv .venv && .venv/bin/pip install -q maturin pytest torch numpy
 
 # 3. How many cores does this box REALLY have? Run each and read games/sec.
 for t in 1 8 16 32 64; do
-  ./target/release/duel52 selfplay --checkpoint models/duel52-split-gen016.d52nn \
+  ./target/release/duel52 selfplay --checkpoint runs/third/checkpoints/gen016.d52nn \
       --out /tmp/t$t.d52sp --games $((t*8)) --sims 64 --encoding-slots 21 \
       --threads $t --stalemate-value 0.0 --quiet
 done
 ```
 
 Throughput should climb roughly linearly and then flatten; **the flattening point is the real
-core count**, and it is what `run.threads` should be set to. This measures gen016's 128×3
+core count**, and it is what `run.threads` should be set to. This measures split-az-third's 128×3
 trunk, which is deliberate — it is the same shape F3.11 and F3.4 measured, so the number is
 directly comparable and `trunk_factor` converts it to whatever trunk the run uses. Put the
 whole curve in `FINDINGS.md`; it is what makes §4.3's formula portable to the next box. Then
 re-derive `selfplay.games` from the measured number, and only then start the long run.
 
-**Stage 2 — the run.** In `tmux` (§4.6), 24 hours, checking the gen016 reference column once
+**Stage 2 — the run.** In `tmux` (§4.6), 24 hours, checking the split-az-third reference column once
 or twice rather than watching it.
 
 **Stage 3 — measure, on the box, while it is still rented.** All of §4.7. These are CPU jobs
@@ -1058,7 +1058,7 @@ and the rented cores make them minutes instead of hours; a ladder at 400 games i
 - **Sync the small things off the box every few hours**, because a spot instance can vanish:
   `rsync -avz box:duel52/runs/big/checkpoints/ runs/big/checkpoints/` plus `log.jsonl`. The
   checkpoints are 4.7 MB each and the log is kilobytes; the shards are 13 GB and can stay.
-- **Watch four numbers only:** the gen016 reference score (must rise), the **held-out value
+- **Watch four numbers only:** the split-az-third reference score (must rise), the **held-out value
   MSE** (must fall — it is the half that plateaued last time, §4.2 change 7), the self-play
   draw rate (must stay ~0%; anything else means an equilibrium is forming — F3.6), and the
   gate's decisive score with its interval.
@@ -1073,8 +1073,8 @@ and the rented cores make them minutes instead of hours; a ladder at 400 games i
       last time this table is worth running as it stands.** gen006@256 fits at **+1788 ± 58**
       against ±13–15 for every hand-written rung, and scores 1.000 against the anchor: a rating
       driven by a handful of losses is an extrapolation, not a measurement.
-      This item asked for gen016 as an extra rung "so the two trained nets are on one scale",
-      and that was run without it — but **the fix is not to re-run with gen016 added.** A
+      This item asked for split-az-third as an extra rung "so the two trained nets are on one scale",
+      and that was run without it — but **the fix is not to re-run with split-az-third added.** A
       400-game head-to-head puts them on one scale at ±0.047 for five minutes, where the ladder
       costs ~26 minutes to produce ±58. Keep the ladder for the hand-written rungs, which it
       still measures well; use a direct match for anything above `ismcts:800`.
@@ -1082,16 +1082,16 @@ and the rented cores make them minutes instead of hours; a ladder at 400 games i
       35–70 points between F3.7's table and this one without changing by a line of code,
       because Bradley–Terry fits the whole graph and pulling the top agent away stretches the
       scale. Compare gaps over a common rung, never row to row. F4.2 does the arithmetic.
-- [x] **Head-to-head vs gen016** at equal sims, 400 games — exit criterion 1. **0.6150 ±
+- [x] **Head-to-head vs split-az-third** at equal sims, 400 games — exit criterion 1. **0.6150 ±
       0.0474** (W244 L152 D4), about +81 Elo. Real, and below the 0.70 bar; see F4.1.
-      Repeated for Stage 0b, 2026-09-05: gen031 scores **0.6162 ± 0.0475** on gen022 and
-      **0.7475 ± 0.0426** on gen016 (+189 Elo), which is the first row that clears the 0.70
+      Repeated for Stage 0b, 2026-09-05: split-az-fifth scores **0.6162 ± 0.0475** on split-az-fourth and
+      **0.7475 ± 0.0426** on split-az-third (+189 Elo), which is the first row that clears the 0.70
       bar — against the *first* agent, over two runs, not against the incumbent. F4.5.
-      **And it is the only rung still worth playing:** gen031 beats `ismcts:800` 200–0, so
+      **And it is the only rung still worth playing:** split-az-fifth beats `ismcts:800` 200–0, so
       every hand-written rung is now saturated and a checkpoint's only useful opponent is the
       checkpoint before it.
-- [x] **The search-scaling sweep repeated** — run 2026-09-05 on gen022 at 300 games a step,
-      `FINDINGS.md` F4.4. **It does not absorb more search.** Every step is inside gen016's
+- [x] **The search-scaling sweep repeated** — run 2026-09-05 on split-az-fourth at 300 games a step,
+      `FINDINGS.md` F4.4. **It does not absorb more search.** Every step is inside split-az-third's
       interval and the two nets turn 64× more search into the same +610 Elo: +222 / +144 /
       +139 / +104 against F3.8's +252 / +141 / +156 / +69. So F4.1's +81 is a better policy,
       not a policy a tree can do more with — the two are separable and this run moved one.
@@ -1136,7 +1136,7 @@ Switch to R-NaD (Phase 7) when **either** of these appears, and not before:
    promote the current best into `gate.reference` whenever the incumbent reference clears
    0.95 for several generations, or the detector reads healthy because it reads nothing.
 
-Neither is present as of gen016. The P0 self-play drift (51.4% → 56.7% over the first run)
+Neither is present as of split-az-third. The P0 self-play drift (51.4% → 56.7% over the first run)
 looked like signature 2 and turned out not to be: it does not survive without exploration
 noise, and `greedy` shows the same tilt (F3.9).
 
@@ -1151,14 +1151,14 @@ the agent does not, which is Phase 5's job and the most interesting outcome on t
 **This is the actual point of the project.** It is a separate job from training and should
 not be treated as a victory lap.
 
-It started earlier than planned, and by accident. Running `probe` against gen016 to
+It started earlier than planned, and by accident. Running `probe` against split-az-third to
 characterise it produced three of the results on the original list, because **the trained
 agent is the first player in this project capable of the behaviour the hypotheses are about.**
 Every Phase 2 rung was measured and found flat on H2 and H3; that was never evidence about the
 game, it was evidence about the agents. The lesson generalises to everything below: a null
 from an agent that *cannot do the thing* is not a null.
 
-⚠️ **Everything banked here is measured on gen016 and inherits it.** If Phase 4's net moves
+⚠️ **Everything banked here is measured on split-az-third and inherits it.** If Phase 4's net moves
 the behavioural statistics in `probe` (§4.7), each of these needs re-checking on the new net
 before it is written up as a claim about *the game* rather than about one agent.
 

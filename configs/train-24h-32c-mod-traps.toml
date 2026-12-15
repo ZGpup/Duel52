@@ -47,7 +47,7 @@
 # what a card *does* moves no layout hash. ⚠️ Those two hashes are the ruleset file's own
 # 16-slot default and are **not this run's**: at `encoding_slots = 21` the layout is
 # `obs 4290 / b1355a841a1fdc4a` and `action 2194 / 5169f9461d627b39`, the canonical pair
-# carried in all six checkpoint headers in `models/`. `train check` prints the run's, which is
+# carried in every checkpoint header in `models/`. `train check` prints the run's, which is
 # the copy to trust.
 #
 # So every shard, checkpoint and layout check in this run means what it means in
@@ -133,8 +133,8 @@
 #
 # **`--init-from` refuses a checkpoint whose trunk disagrees with `[net]`**, and every shipped
 # lane checkpoint is `128 x 3`, so `blocks = 6` *means* a random init. `train-24h-32c.toml`
-# weighs a `128 x 3` warm start from gen032 against this and calls it close. **That fork does
-# not exist here**: gen032 was trained on the canonical rules, so warm-starting from it is the
+# weighs a `128 x 3` warm start from split-az-seventh against this and calls it close. **That fork does
+# not exist here**: split-az-seventh was trained on the canonical rules, so warm-starting from it is the
 # confound this whole run is designed to remove, and it is what the three-hour file already did.
 #
 # ## What to read, in order
@@ -155,7 +155,7 @@
 # `analyze` allows it only under `--allow-cross-ruleset` with the column flagged in the
 # document. The gate against this run's own incumbent is the only ongoing signal, and at
 # `threshold = 0.50` it is a weak one. **Plan to answer the question offline instead**, on the
-# laptop, against the three-hour warm start and against lane-gen032 under canonical rules —
+# laptop, against the three-hour warm start and against split-az-seventh under canonical rules —
 # `configs/train-mod-traps-3h.toml` lists the three measurements and their baselines:
 #
 #   # the analysis document, its own dataset so the reader does not mix rules hashes
@@ -202,7 +202,7 @@ arch = "lane"
 # cost of a 128 x 3 game, against 192 x 6's 3.1x (the measured table is in
 # `train-24h-128c.toml`). At 32 cores 192 x 6 would buy ~21 generations of 24,000, which is
 # too few policy-improvement iterations for a from-scratch loop however much capacity it has —
-# `runs/sixth` needed 13 generations just to reach −133 Elo against gen031.
+# `runs/sixth` needed 13 generations just to reach −133 Elo against split-az-fifth.
 #
 # Depth before width, and it is why the six blocks survive the quartering while the width does
 # not: in the search path the input layer walks only the observation's ~205 non-zeros and the
@@ -292,7 +292,7 @@ grad_clip = 1.0
 #     was still falling — +0.055 on the reference column against +0.180 for the three
 #     generations after the boundary was moved.
 #   * **Too late merely leaves the tail un-annealed** — but F4.8 shows the tail is worth
-#     having: its `gen031@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
+#     having: its `split-az-fifth@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
 #     exactly when the rate dropped at generation 10, half way in. The first tier here lands
 #     at generation 21 of ~46, the same place.
 #
@@ -393,7 +393,7 @@ sims = 256
 
 # **Two rows, and that is forced rather than chosen.**
 #
-# ⚠️ `train-24h-32c.toml` carries two more — `gen031@64` and `gen032@64`, the progress chart —
+# ⚠️ `train-24h-32c.toml` carries two more — `split-az-fifth@64` and `split-az-seventh@64`, the progress chart —
 # and **they cannot be here.** Every shipped checkpoint was trained on the canonical rules, so
 # scoring this run against one is exactly the cross-ruleset comparison the engine refuses
 # wherever a human reads the number (`configs/rules/README.md`, "Provenance"). `random` and

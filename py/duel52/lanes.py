@@ -1,11 +1,11 @@
 """Is the network equivariant under the three lanes? — ``FINDINGS.md`` F4.3, as a command.
 
-    .venv/bin/python -m duel52.lanes --checkpoint models/duel52-split-gen031.d52nn
+    .venv/bin/python -m duel52.lanes --checkpoint models/duel52-split-az-fifth.d52nn
 
 ``PLAN.md`` §4.2a: Duel 52 is invariant under any permutation of its lanes. No rule in
 ``game_rules.md`` names a lane, orders them, or tells one from another, so a position and
 its relabellings have the same value and the same optimal policy. A network that has not
-learned that is spending parameters on an arbitrary preference — F4.3 measured gen022
+learned that is spending parameters on an arbitrary preference — F4.3 measured split-az-fourth
 preferring lane 3 in 24 of 24 seeds — and §4.2a's augmentation is the fix.
 
 This is the **regression metric** that says whether the fix took. It needs no opponent, no
@@ -14,7 +14,7 @@ ladder and about two minutes, and ``PLAN.md`` §4.2a is explicit about when to r
 augmentation is not wired up and the run is a bug report rather than a result.
 
 ⚠️ **Read the policy-TV row at generation 1, not the agreement row.** ``FINDINGS.md`` F4.5:
-one generation into the run that fixed this, agreement still read 86/128 against gen022's
+one generation into the run that fixed this, agreement still read 86/128 against split-az-fourth's
 82/128 — inside noise, and it would have been called a failure — while TV had already gone
 0.152 to 0.113. Agreement is an argmax over near-ties and breaks late; TV is continuous and
 moves first. By generation 9 agreement was 114/128 and TV 0.039.

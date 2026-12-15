@@ -71,7 +71,7 @@ def build_model(cfg: RebelConfig) -> tuple[PBSValueNet, dict]:
 
 
 def short_agent(spec: str) -> str:
-    """``netmcts:models/duel52-32c-24h-best.d52nn@256`` → ``32c-24h-best@256``; an agent
+    """``netmcts:models/duel52-split-az-32c24h.d52nn@256`` → ``split-az-32c24h@256``; an agent
     without a checkpoint (``ismcts:200``, ``random``) keeps its whole name."""
     if ":" not in spec or ".d52nn" not in spec:
         return spec

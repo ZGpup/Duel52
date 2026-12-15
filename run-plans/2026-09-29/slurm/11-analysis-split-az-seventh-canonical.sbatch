@@ -1,5 +1,5 @@
 #!/bin/bash
-# Item 1a: lane-gen032 playing itself at 4096 sims, canonical rules.
+# Item 1a: split-az-seventh playing itself at 4096 sims, canonical rules.
 #
 # lane 128x3 has half the trunk of the 128x6 nets, so it runs about twice as fast. That is
 # ~0.13 games/sec, and 12,288 games is ~26 h in twelve ~2.2 h chunks. It shares deals with the
@@ -7,7 +7,7 @@
 #
 # Resumable: finished chunks are skipped. If the time limit hits, resubmit unchanged.
 #
-#SBATCH --job-name=d52-an-gen032-canon
+#SBATCH --job-name=d52-an-split-az-seventh-canon
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -24,7 +24,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 
 exec .venv/bin/python -m duel52.analysis \
     --dataset split-4096 \
-    --agents netmcts:models/duel52-split-lane-gen032.d52nn@4096 \
+    --agents netmcts:models/duel52-split-az-seventh.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
     --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES"

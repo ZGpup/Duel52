@@ -26,8 +26,8 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 4. Scale up | Done. Four laptop runs, the fourth a from scratch architecture change; then the rented run — 24 h on 32 cores, `128 × 6` from noise, **+190 Elo** and the current default |
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
-| 7. R-NaD | Held in reserve, on a tripwire |
-| 9. ReBeL | Branch `rebel`. First sweep done (F9.1): 0.290 ± 0.081 vs `32c-24h-best@256` after 2 h; next a longer `baseline` |
+| 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h; next a longer `baseline`. Item 9 |
 
 ## What is done
 
@@ -72,15 +72,15 @@ Four agents have come out of it, all on the same laptop. The first three are one
 warm started from the one before and each changing one thing. The fourth is a **second lineage
 from a random init**, because it changed the architecture and the two share no tensor names:
 
-| Agent | Trunk | The one change | Result |
-|---|---|---|---|
-| `gen016` | flat | The loop itself, from a random init | The first strong Duel 52 player that exists |
-| `gen022` | flat | Teacher search raised from 64 to 256 simulations | +81 Elo on gen016 |
-| `gen031` | flat | Every training sample relabelled by a random lane permutation | +82 Elo on gen022 |
-| `lane-gen032` | lane `128 x 3` | The lane symmetry built into the architecture, and 5x the games per hour from batched self play | **+167 Elo on gen031** |
-| `32c-24h-best` | lane `128 x 6` | Off the laptop: 24 hours on 32 rented cores, twice the trunk depth, from a random init | **+190 Elo on lane-gen032** |
+| Agent                | Trunk            | The one change                                                                                  | Result                                      |
+| -------------------- | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `split-az-third`   | flat             | The loop itself, from a random init                                                             | The first strong Duel 52 player that exists |
+| `split-az-fourth`  | flat             | Teacher search raised from 64 to 256 simulations                                                | +81 Elo on split-az-third                   |
+| `split-az-fifth`   | flat             | Every training sample relabelled by a random lane permutation                                   | +82 Elo on split-az-fourth                  |
+| `split-az-seventh` | lane `128 x 3` | The lane symmetry built into the architecture, and 5x the games per hour from batched self play | **+167 Elo on split-az-fifth**        |
+| `split-az-32c24h`  | lane `128 x 6` | Off the laptop: 24 hours on 32 rented cores, twice the trunk depth, from a random init          | **+190 Elo on split-az-seventh**      |
 
-`32c-24h-best` is the current default. The measurements are in `FINDINGS.md`; the provenance of
+`split-az-32c24h` is the current default. The measurements are in `FINDINGS.md`; the provenance of
 each checkpoint is in `models/README.md`.
 
 **What five runs have established about the method:** the loop works, and the binding
@@ -100,28 +100,28 @@ that depth was the right place to spend the cores. `FINDINGS.md` F4.9.
 Ordered by what each answers, not by what is easiest. The first four need no rented hardware
 and none of them is blocked on a stronger agent.
 
-### 1. Play and record a human series against `lane-gen032`
+### 1. Play and record a human series against `split-az-seventh`
 
 **Status: under way. Seven games recorded, and the agent now wins more than it loses.**
 
 The corpus in `games/` as of 2026-09-09, all seven played without hints:
 
-| opponent | budget | owner's record |
-|---|---|---|
-| `gen022` | @4096 | 0 wins, 2 losses |
-| `gen031` | @128 | 1 win |
-| `gen031` | @8192 | 1 win, 1 loss |
-| `lane-gen032` | @8192 | **0 wins, 2 losses** |
+| opponent             | budget | owner's record             |
+| -------------------- | ------ | -------------------------- |
+| `split-az-fourth`  | @4096  | 0 wins, 2 losses           |
+| `split-az-fifth`   | @128   | 1 win                      |
+| `split-az-fifth`   | @8192  | 1 win, 1 loss              |
+| `split-az-seventh` | @8192  | **0 wins, 2 losses** |
 
 **This is the criterion the project set for itself, and it has been met.** The agent has taken
-five of seven recorded games off the owner, who beat `gen016` five out of five in the
+five of seven recorded games off the owner, who beat `split-az-third` five out of five in the
 unrecorded series. It is not yet a measurement: seven games is not a series, the seeds are not
 paired, and three different budgets are mixed together. What it settles is that the agent is no
 longer obviously below the one human who has played it, which is the thing the earlier drafts
 of this file were waiting to find out.
 
-The two `lane-gen032` games are the first against the second lineage, on seeds 18 and 19, and
-the agent won both. That is consistent with its +167 Elo over `gen031` but it is two games, and
+The two `split-az-seventh` games are the first against the second lineage, on seeds 18 and 19, and
+the agent won both. That is consistent with its +167 Elo over `split-az-fifth` but it is two games, and
 two games is an anecdote — the value in them is the *diagnosis* below, not the scoreline.
 
 What is still owed is the *diagnosis*, which was always the point of recording rather than
@@ -167,8 +167,8 @@ recordings in a way that no amount of self play can reproduce.
 ⚠️ **Two housekeeping problems with the corpus as it stands**, both cheap and both worth
 fixing before it grows. The records name their opponent as `runs/fifth/checkpoints/best.d52nn`,
 and `runs/` is not tracked, so a fresh clone cannot re-score these games even though it ships
-the byte-identical `models/duel52-split-gen031.d52nn`. And `games/owner-vs-gen006.jsonl` now
-holds a game against `gen031`, so the filenames no longer say what is in them.
+the byte-identical `models/duel52-split-az-fifth.d52nn`. And `games/owner-vs-split-az-fourth.jsonl` now
+holds a game against `split-az-fifth`, so the filenames no longer say what is in them.
 
 ### 2. Turn the hand size result from a correlation into a cause
 
@@ -220,7 +220,7 @@ The work is to collect lane share restricted to post unlock turns in `probe`, an
 
 **Status: built 2026-09-10 — see §4a for the instrument and the first table.** The measurement
 now exists and its control passes; what is still outstanding is a value head good enough for
-the numbers to be about Duel 52 rather than about `lane-gen032`, which is what the long runs
+the numbers to be about Duel 52 rather than about `split-az-seventh`, which is what the long runs
 are for. Re-run `duel52 card-value` when they land.
 
 What exists is a flip *timing* curve: the order in which the agent turns each rank face up,
@@ -247,7 +247,7 @@ card **in the observer's hand**, read the value head's delta, report in win-prob
 Paired — every rank on the identical position — so the position's own difficulty cancels and
 the ± is the error on the comparison between cards.
 
-Measured on `lane-gen032`, 400 positions, canonical rules: the Ace leads at **+3.50 ± 0.14**
+Measured on `split-az-seventh`, 400 positions, canonical rules: the Ace leads at **+3.50 ± 0.14**
 and the 4 trails at **−3.83 ± 0.13**, a spread of **7.33 points**. Full table in
 `configs/rules/README.md`, "What a card is worth".
 
@@ -267,7 +267,7 @@ Two reasons to believe it, and three not to over-read it:
   a network. `card-value` prints it first and says not to read the table without it.
 - **The fix is visible in the output.** `in hand` interleaves the power kinds; `on board` still
   sorts by them. The artifact is isolated in the column that is labelled as carrying it.
-- ⚠️ **It measures gen032's value head, not the game.** The prerequisite this section names.
+- ⚠️ **It measures split-az-seventh's value head, not the game.** The prerequisite this section names.
 - ⚠️ **The sample skews early.** Asking "what if I held an `R`" needs a copy of `R` to be
   somewhere unseen, so only 8.3% of `split` positions admit all thirteen substitutions, and
   those are the ones where least has been revealed.
@@ -331,10 +331,10 @@ because the encoder is rank-agnostic and nothing in the layout depends on deck c
 A split-trained checkpoint plays `--variant base` at full speed with no warning:
 
 ```
-$ ./target/release/duel52 match --a netmcts:models/duel52-split-lane-gen032.d52nn@16 \
+$ ./target/release/duel52 match --a netmcts:models/duel52-split-az-seventh.d52nn@16 \
     --b random --games 4 --seed 1 --encoding-slots 21 --variant base
   config: variant=base two_power=bottom stalemate=20plies
-  score for ...gen032...: 1.0000 +/- 0.0000 — W4 L0 D0
+  score for ...split-az-seventh...: 1.0000 +/- 0.0000 — W4 L0 D0
 ```
 
 The conclusion above survives — a *fair* comparison still needs a run per variant, because an
@@ -350,8 +350,8 @@ cannot answer and this project can.
 
 **Status: not started, and it is the word "optimal" in question 1 that depends on it.**
 
-Everything measured so far is relative. `gen031` is better than `gen022` is better than
-`gen016`, and all three beat everything hand written. None of that says whether the play is
+Everything measured so far is relative. `split-az-fifth` is better than `split-az-fourth` is better than
+`split-az-third`, and all three beat everything hand written. None of that says whether the play is
 near optimal or merely the best of a small family that all share a blind spot.
 
 Two instruments, in order of cost:
@@ -368,13 +368,13 @@ agent does" and not "what optimal play is", which is the discipline it currently
 
 **Status: DONE 2026-09-06. `runs/sixth`, 13 generations over 4.69 hours from scratch.
 FINDINGS.md F4.6.** Both changes work. The lane symmetry is closed completely — policy TV
-0.000 and agreement 128 of 128, against gen031's augmented 0.039 and 114 of 128 — and it holds
+0.000 and agreement 128 of 128, against split-az-fifth's augmented 0.039 and 114 of 128 — and it holds
 on a random init, so it is a property of the architecture rather than a training result.
-Capping paid for the trunk exactly as intended: self play held at gen031's throughput despite a
+Capping paid for the trunk exactly as intended: self play held at split-az-fifth's throughput despite a
 forward pass roughly three times as expensive. 13 of 13 candidates promoted, no refusals, and
-the equal simulation result was 0.3233 ± 0.0527 against gen031, or −128 Elo, from scratch.
+the equal simulation result was 0.3233 ± 0.0527 against split-az-fifth, or −128 Elo, from scratch.
 
-Nothing was shipped to `models/`; the lineage is still gen016 → gen022 → gen031. **The answer
+Nothing was shipped to `models/`; the lineage is still split-az-third → split-az-fourth → split-az-fifth. **The answer
 this run existed to give is yes**, and item 7 below is re-scoped around it.
 
 **§4.2b, lane equivariance.** F4.3 measured the flat network not knowing its three lanes are
@@ -426,16 +426,16 @@ the design `engine/src/nn/mod.rs`'s `Evaluator` header specified before there wa
 for it. The alternative — leaf parallelism with virtual loss — was rejected on measurement
 grounds, not taste: it changes the visit distribution by an amount that depends on how peaked
 the prior is, so it distorts the *differences* between agents rather than offsetting them,
-which would invalidate F4.1's +81 and F4.5's +82 and unfreeze the gen031 reference row. It
+which would invalidate F4.1's +81 and F4.5's +82 and unfreeze the split-az-fifth reference row. It
 also cannot fill a batch at `cap_sims = 32`.
 
 Cost, on the 8-core laptop at 512 games, lane 128x3, 256 sims with capping:
 
-| `--eval-batch` | wall clock | speed-up |
-|---:|---:|---:|
-| 1 | 225.5 s | 1.00x |
-| 32 | 88.6 s | 2.54x |
-| 64 | 69.3 s | **3.26x** |
+| `--eval-batch` | wall clock |        speed-up |
+| ---------------: | ---------: | --------------: |
+|                1 |    225.5 s |           1.00x |
+|               32 |     88.6 s |           2.54x |
+|               64 |     69.3 s | **3.26x** |
 
 ⚠️ The batch is clamped to `selfplay.games / run.threads`, so a small generation on many
 cores silently gets a smaller one — `train check` prints the effective number. It costs about
@@ -465,7 +465,7 @@ stays whole beats a big one that collapses.
 **The trap this uncovered, which item 7 must not walk into.** Depth on the equivariant net
 costs far more than the parameter count suggests, because in the search path the input layer
 is sparse and the policy head is masked, so the trunk is the whole cost. `lane 128 x 6` runs at
-0.25 times gen031's throughput and `lane 128 x 3` at 1.00 with capping on. `blocks = 3` is what
+0.25 times split-az-fifth's throughput and `lane 128 x 3` at 1.00 with capping on. `blocks = 3` is what
 fits in three hours on eight cores; `blocks = 6` belongs on the rented box. CLAUDE.md has the
 measured table.
 
@@ -476,13 +476,13 @@ margin the project has measured.** `configs/train-24h-32c.toml` is the config th
 `train-24h-64c.toml` and `train-24h-128c.toml` are the same run sized for bigger boxes and
 `train-big`/`train-12h` are the earlier drafts it superseded.
 
-| | |
-|---|---|
-| Config | `configs/train-24h-32c.toml`, `run.hours = 24.0`, `run.threads = 32`, seed `30000000` |
-| Network | lane-equivariant `128 × 6`, 604,005 parameters — **twice the depth** of every checkpoint before it |
-| Started from | a random init; `--init-from` refuses a trunk of a different shape, so `blocks = 6` *meant* from scratch |
-| Shipped | `models/duel52-32c-24h-best.d52nn` and `…-gen039.d52nn` (different files — `best` predates the last generation) |
-| Result | **0.7488 ± 0.0424 against `lane-gen032`** at equal 256 simulations, 400 games, W299 L100 D1 — **+190 Elo** |
+|              |                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Config       | `configs/train-24h-32c.toml`, `run.hours = 24.0`, `run.threads = 32`, seed `30000000`                                   |
+| Network      | lane-equivariant `128 × 6`, 604,005 parameters — **twice the depth** of every checkpoint before it                    |
+| Started from | a random init; `--init-from` refuses a trunk of a different shape, so `blocks = 6` *meant* from scratch                   |
+| Shipped      | `models/duel52-split-az-32c24h.d52nn` and `…-gen039.d52nn` (different files — `best` predates the last generation)      |
+| Result       | **0.7488 ± 0.0424 against `split-az-seventh`** at equal 256 simulations, 400 games, W299 L100 D1 — **+190 Elo** |
 
 **Item 7's own question was whether rented cores produce something the laptop could not, and
 the answer is yes.** For context the whole first lineage was +189 across three runs, and the
@@ -491,7 +491,7 @@ lane architecture's own step was +167; this is +190 in one sitting, from noise.
 ⚠️ **Read it for what it is: the run changed two things at once.** Four times the cores *and*
 twice the trunk depth. The +190 does not decompose into a depth number and a compute number,
 and separating them costs a second 24-hour run at `128 × 3` that has not been done. The config
-itself says the fork was close — a `128 × 3` warm start from gen032 would have had 55% more
+itself says the fork was close — a `128 × 3` warm start from split-az-seventh would have had 55% more
 games and a +167 head start — so "depth was the right call" is **not** what this measures.
 
 ⚠️ **The run directory never came back from the box.** Generations played, generations
@@ -510,10 +510,10 @@ What follows is the reasoning as it stood before the run, kept because the sizin
 still apply to the 64- and 128-core configs.
 
 **What it now is.** A lane-equivariant `128 x N` trunk trained from a random init with playout
-cap randomisation, against a gen031 progress column. Not the flat deeper trunk this item
+cap randomisation, against a split-az-fifth progress column. Not the flat deeper trunk this item
 described before: 6b showed the equivariant network learning far faster from scratch — beating
 `greedy` at generation 3 where `runs/third` needed seven — and reaching within 128 Elo of
-gen031 in 4.7 laptop hours. The instrument change is now the point of the run rather than a
+split-az-fifth in 4.7 laptop hours. The instrument change is now the point of the run rather than a
 side effect of it.
 
 **The four things 6b fixed in the config, all of them mistakes this run would otherwise have
@@ -523,7 +523,7 @@ made at 24 hour scale** (FINDINGS.md F4.6):
 2. **`blocks` is a Stage 1 measurement, not a constant.** The throughput table this file used
    to quote is for the flat network. The equivariant trunk runs once per lane, and depth is
    the whole cost, because the input layer is sparse and the policy head is masked. On the
-   laptop `lane 128 x 6` ran at 0.25 times gen031's uncapped throughput and 0.60 with capping.
+   laptop `lane 128 x 6` ran at 0.25 times split-az-fifth's uncapped throughput and 0.60 with capping.
    Stage 1 must re-measure `lane 128 x {3,4,6}` **with capping on** and set `blocks` from that.
 3. **The holdout is carved from generation 8, not generation 1.** A from scratch run plays
    generation 1 with a random init, and 6b's held out value MSE rose 0.723 to 1.002 while the
@@ -535,7 +535,7 @@ made at 24 hour scale** (FINDINGS.md F4.6):
    made this mistake and the cheapest one on the list to avoid.
 
 **What success looks like, and what does not count.** The result is an **equal simulation match
-against gen031**, run at the end. The reference column in the log scores gen031 at `@64`
+against split-az-fifth**, run at the end. The reference column in the log scores split-az-fifth at `@64`
 against the candidate's `@256`, a deliberate 4:1 handicap so that a from scratch net's column
 is not pinned at zero — in 6b that column read 0.515 while the honest number was
 0.3233 ± 0.0527, which is −128 Elo. Read the column's slope during the run and never its
@@ -566,11 +566,146 @@ gate is a tax and not a partner. Below roughly 6,000 games against a 600 game ga
 spends more than half its wall clock evaluating itself, which is compute that buys precision on
 a number the gate only needs to get roughly right.
 
+### 8. R-NaD, a second learner beside AlphaZero
+
+**Status: Stages 1 and 2 built 2026-09-13; Stage 3's smoke run passed on the laptop, and the
+three-hour run on a GPU is next.** Scope: implement R-NaD (Perolat et al., *Science* 2022) as a
+second learner beside the AlphaZero loop, test it on the laptop, and run it once for three hours
+on a GPU. The AlphaZero loop keeps working as it does today: no existing run, config, shard or
+checkpoint changes.
+
+**What gets built.** A search-free policy learner. The actor samples moves from the network's
+policy. The learner fits the policy with the NeuRD loss and the value against V-trace targets,
+on rewards transformed by `η·log(π/π_reg)` against a regularisation policy that is replaced on a
+fixed schedule. It holds four networks — online, an EMA target, and the last two regularisation
+policies — and its output checkpoint is the target net. Play uses the target net's policy with
+probabilities below a threshold zeroed and the rest rounded to a grid.
+
+**Reference.** OpenSpiel's `open_spiel/python/algorithms/rnad/rnad.py`, removed from master on
+2025-05-28 (`e165bbdd`). Pin the last version, **`d1dcdf5d`**. Starting values:
+
+| key                                                 | reference default        | here                                                                                       |
+| --------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| `eta_reward_transform`                            | 0.2                      | kept [ASSUMED]                                                                             |
+| `entropy_schedule_size` / `_repeats`            | 20,000 / 1 learner steps | sized by `bench` for ~10 updates in the run's clock                                      |
+| `target_network_avg`                              | 0.001                    | **raised with the schedule**, to about `10 / entropy_schedule_size` — see Stage 3 |
+| `learning_rate`                                   | 5e-5                     | **5e-4** [ASSUMED] — see Stage 3                                                    |
+| Adam `b1` / `b2`                                | 0.0 / 0.999              | kept                                                                                       |
+| `nerd.beta` / `nerd.clip`, `c_vtrace`         | 2.0 / 10,000, 1.0        | kept                                                                                       |
+| `finetune.policy_threshold` / `_discretization` | 0.03 / 32                | kept, as `netsample`'s defaults                                                          |
+| `batch_size` / `trajectory_max`                 | 256 / 10                 | whole games instead                                                                        |
+
+**Layout.** The two learners share the engine, rulesets, encoder, the `.d52nn` format with both
+forward passes, and every agent and measuring command. R-NaD's own pieces are new files:
+
+| piece             | where                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| batched games     | `GameBatch` in `bindings/src/lib.rs`: the engine's rules and encoder, many games at once |
+| actor and learner | `py/duel52/rnad/`, beside `py/duel52/train/`, in one process on one device               |
+| configs, runs     | `configs/rnad-*.toml`, `runs/rnad-*`                                                     |
+
+There is no R-NaD shard: games are played and learned from in the same process, so `.d52sp`
+and `duel52 selfplay` are untouched. Code both learners need — config key checking,
+`resolve_device`, the network classes and checkpoint I/O — is imported from the existing
+modules rather than duplicated.
+
+**Tests that keep AlphaZero unchanged**, each landing before the code it protects:
+
+1. `rnad_leaves_the_alphazero_shard_byte_identical`: a golden hash of a small fixed-seed
+   `duel52 selfplay` shard, recorded before the first R-NaD commit.
+2. `obs b1355a841a1fdc4a` at 21 slots is unchanged, every checkpoint in `models/` loads, and one
+   rewritten by this build is byte-identical. New header keys are written only when they differ
+   from the default.
+3. Every existing `configs/train-*.toml` passes `train check`, and `duel52.train` imports nothing
+   from `duel52.rnad`.
+4. `train-fast` and `rnad-fast` both run at toy size in `py/tests`.
+
+**Stage 1 — engine plumbing.**
+
+- **`netsample:<path>`**, an agent: one forward pass, masked softmax, then the post-processing
+  above (threshold 0.03, grid 32); `netsample:<path>@raw` skips it. It draws one uniform per
+  decision from its own seeded stream, so `phase2_no_agent_reads_hidden_information` stays
+  exact. Add it to `TEST_ROSTER` by hand.
+- **`GameBatch`**, a binding holding `N` games. `observe(obs, mask, ids, players)` writes the
+  observation and legal mask of every game awaiting a decision straight into the caller's
+  numpy arrays, across threads with the GIL released. `apply(ids, actions)` takes encoded action
+  indices, which the engine decodes and checks for legality, then plays any forced decisions
+  itself, as `.d52sp` skips them. `returns()` gives each player's result on `-1..1` from
+  `learning_value`. The config is resolved from the same fields as the CLI flags.
+- **Optional checkpoint header keys**, absent meaning today's behaviour: `learner = rnad`, and
+  `value_head = linear`, since the reference value head is linear and every forward pass here
+  ends in `tanh`. `netmcts` clamps a linear value.
+
+Exit: `netsample` plays a match on `split-az-32c24h`; tests 1 and 2 pass; a game driven through
+`GameBatch` reaches the same outcome as the same game driven through `Game`; and the actor's
+decisions per second is measured on the laptop.
+
+**Stage 2 — the learner.** Port `v_trace`, `get_loss_nerd` and the entropy schedule to PyTorch in
+`py/duel52/rnad/`.
+
+- `test_rnad_vtrace_matches_reference` and `test_rnad_nerd_matches_reference`: parity to 1e-6
+  against fixtures generated once from `d1dcdf5d` and committed as `.npz`, so the suite does not
+  depend on JAX. Include a trajectory with forced steps.
+- `test_rnad_kuhn_poker_converges`: exploitability, computed exactly, from 0.458 at a random
+  init to **0.007** after 3,000 steps; the test's bar is 0.02, because sampled games keep it
+  oscillating around 0.01. Kuhn is a test fixture for the learner, not a second rules engine.
+
+Exit: both green before any Duel 52 run.
+
+**Stage 3 — the first three-hour run.** `configs/rnad-fast.toml` for a smoke run on the laptop
+and `configs/rnad-3h.toml` for the real one on a GPU: lane `128 × 3`, from scratch, `split`,
+`encoding_slots = 21`, `device = "auto"`.
+
+```bash
+.venv/bin/python -m duel52.rnad check --config configs/rnad-3h.toml
+.venv/bin/python -m duel52.rnad run   --config configs/rnad-3h.toml --run-dir runs/rnad-3h
+```
+
+- **One process, strictly on-policy.** Each learner step plays a fresh batch of games in a
+  `GameBatch` with the online net on the device, sampling on the device, then takes one learner
+  step on exactly those games — the reference's own shape, so there is no policy lag to correct.
+- **No promotion gate.** Every so many steps the target net is written as a checkpoint and plays
+  `random` and `greedy` through `duel52 match --a netsample:<checkpoint>`, and the scores are
+  logged.
+- **Entropy schedule** sized in learner steps from the measured step rate, so that three hours
+  covers several regularisation updates [ASSUMED].
+- **Resume state**: all four networks, the optimiser, the step counter and the RNG state, in the
+  run directory.
+- ⚠️ **Games replay exactly from their seeds, but a GPU run does not reproduce bit for bit**, since
+  GPU kernels are not deterministic the way the Rust forward pass is.
+
+Exit: `rnad-fast` completes on the laptop and resumes after a stop; `rnad-3h` completes on a GPU
+and writes a target-net checkpoint that `netsample` plays.
+
+**Measured on the 8-core laptop, 2026-09-13** (MPS, lane `128 × 3`, from scratch):
+
+- **The smoke run passes.** 40 steps, two regularisation updates, an evaluation match through
+  `netsample`, Ctrl-C saves and `--resume` continues. On the CPU a resumed run is bit-identical to
+  an uninterrupted one.
+- **Speed.** A 256-game step is 3.2 s — 1.1 s acting, 2.0 s learning — so ~81 games per second,
+  and it fits in 16 GB. The engine is not the constraint: `GameBatch` encodes and applies ~359,000
+  decisions per second on eight threads.
+- ⚠️ **The target average has to move with the schedule.** Each regularisation update copies the
+  target net, which moves `target_network_avg` of the way to the online net per step. The
+  reference pairs 0.001 with 20,000-step iterations. Shortened to a laptop-sized schedule without
+  raising it, the regularisation policy stayed pinned to the random init and the policy did not
+  learn at all. 200 steps of 128 games, scored at step 200:
+
+  | `learning_rate` | `target_network_avg` × size |   vs `random` |   vs `greedy` |
+  | ----------------- | -----------------------------: | --------------: | --------------: |
+  | 5e-5              |                           0.05 |           0.435 |           0.050 |
+  | 5e-4              |                           0.05 |           0.525 |           0.055 |
+  | 5e-4              |                              5 |           0.935 |           0.295 |
+  | 1e-3              |                              5 | **0.990** | **0.350** |
+
+  `check` now warns below 5, and `bench` prints both numbers for a machine's step rate.
+- **The value head's targets leave ±1** — to ±1.6 in those runs — so `value_head = linear` stays.
+
 ### 9. ReBeL, a search-based equilibrium learner
 
 **Status: built 2026-12-11 on branch `rebel`; validated on Leduc; first Duel 52 sweep run
 2026-12-12 (7.0 h) — `FINDINGS.md` F9.1: `baseline` reaches 0.290 ± 0.081 against
-`32c-24h-best@256` in 2 h, `k32` 0.033 and `depth2` 0.000, and at equal training data the
+`split-az-32c24h@256` in 2 h, `k32` 0.033 and `depth2` 0.000, and at equal training data the
 three look alike.** ReBeL (Brown et al. 2020) adds what
 AlphaZero and R-NaD lack together: test-time search whose fixed point is an equilibrium, by
 solving depth-limited subgames over public belief states with CFR and a PBS value net.
@@ -584,10 +719,10 @@ What was built, and the calls made:
 - **rebel's structure**: `liars_sp.yaml`'s keys, its epoch / throttle / LR schedule /
   validation snapshots, and `epoch{N}.ckpt` + `.torchscript` every 10 epochs.
 - **Measurement**: exact exploitability on Leduc; on Duel 52 a seat-paired match against
-  `32c-24h-best@256` at every checkpoint and the witness bound it implies; at the end of a
+  `split-az-32c24h@256` at every checkpoint and the witness bound it implies; at the end of a
   run a 100-game match and an analysis corpus beside AlphaZero in `analysis/rebel-sweep`.
 - **The sweep**: baseline (depth 1, K = 16, 64 linear-CFR iterations, warm start from
-  `32c-24h-best`), `depth2`, `k32` — one factor at a time. `configs/rebel/sweep.toml`.
+  `split-az-32c24h`), `depth2`, `k32` — one factor at a time. `configs/rebel/sweep.toml`.
 
 Answered by the sweep: the value net does learn to read the belief summaries with uniform
 roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
@@ -595,31 +730,13 @@ roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
 1. **A longer `baseline`** — still climbing at epoch 50 and data-starved; the cheapest next
    result is the same config for 8 h, resumed from `runs/rebel-sweep/baseline`.
 2. **Depth at equal data**: `baseline`'s final net searched at depth 2, and `depth2`'s at
-   depth 1, both against `32c-24h-best@256`; and depth 2 at 256 CFR iterations, to test
+   depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
    whether its 37% mixed roots are an unconverged solve.
 3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
 
 ## Held in reserve
 
-**R-NaD**, swapping the learner while leaving the engine and encoders alone, for an
-approximate Nash policy rather than a merely strong one.
-
-AlphaZero over determinized search has a real ceiling in an imperfect information game: no
-equilibrium guarantee, and no way to learn to conceal or signal deliberately. Switch only on
-one of two signals, and neither is present today:
-
-1. Search keeps scaling but the network stops absorbing it, across a run whose gate has the
-   power to tell. That is a representation limit, not a compute one.
-2. Self play looks healthy while the score against a fixed external opponent flattens or
-   falls. That is the exploitability signature and no amount of compute fixes it.
-
-Signal 2 needs a detector that can still detect. Every hand written yardstick is now saturated,
-so the reference opponent has to be a frozen *trained* net, promoted whenever the incumbent
-reference stops losing.
-
-A third condition is more likely than either: the run succeeds and the owner still wins. That
-is not a reason to change learner. It is a reason to look hard at what the human does that the
-agent does not, which is item 1.
+Nothing. R-NaD, which waited here, is item 8.
 
 ## Constraints that shape every decision here
 
@@ -627,7 +744,7 @@ agent does not, which is item 1.
   call, documenting it as `[ASSUMED]`, and flagging it, over blocking.
 - Everything runs locally on an M series Mac and scales to rented hardware through config
   alone.
-- **Elo here is an internal coordinate.** The scale is anchored on `gen016` and every agent on
+- **Elo here is an internal coordinate.** The scale is anchored on `split-az-third` and every agent on
   it was written for this project. A number from it is a distance between two of our own
   agents, never an absolute, and the human series is the only external check.
 - Insight beats strength.

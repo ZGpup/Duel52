@@ -100,6 +100,8 @@ AGENTS
   pimc[:worldsxdepth]  alpha-beta per sampled world                (default 8x1)
   ismcts[:iters]    information-set MCTS, random rollouts          (default 800)
   netpolicy:<path>  a .d52nn checkpoint played by argmax, no search
+  netsample:<path>[@raw]  its policy sampled, no search — how an R-NaD net plays;
+                  @raw skips the reference threshold-and-round post-processing
 netmcts:<path>[@sims]  net-guided ISMCTS: PUCT over the policy prior,
                   the value head in place of rollouts             (default 128)
 
@@ -256,7 +258,7 @@ EXAMPLES
   duel52 play --seed 1                     play the default variant as first player
   duel52 play --opponent ismcts:2000       play against a stronger search
   duel52 play --encoding-slots 21 --hint \\
-    --opponent netmcts:models/duel52-split-gen031.d52nn@256
+    --opponent netmcts:models/duel52-split-az-fifth.d52nn@256
                                            decide, then read what it would have played
   duel52 stats --all --games 5000
   duel52 ladder --games 600 --markdown     the Phase 2 Elo table
@@ -600,14 +602,9 @@ fn infer_encoding_slots(opts: &Options, extra: &[&str]) -> Result<Option<usize>,
         .chain(&opts.hint_agent)
         .chain(&opts.agent_a)
         .chain(&opts.agent_b);
-    for spec in specs {
-        match spec {
-            AgentSpec::NetPolicy { checkpoint } | AgentSpec::NetMcts { checkpoint, .. } => {
-                paths.push(checkpoint)
-            }
-            _ => {}
-        }
-    }
+    // `AgentSpec::checkpoint`, not a match on variants here, so `netsample` and any later
+    // checkpoint-playing agent are covered without this function having to hear about them.
+    paths.extend(specs.filter_map(AgentSpec::checkpoint));
     let mut found: Option<(usize, &str)> = None;
     for path in paths {
         let path_ref = std::path::Path::new(path);
@@ -2342,7 +2339,7 @@ impl Advisor {
                 return Err(format!(
                     "--hint needs a net to advise with, and `{}` is not one. Either play \
                      against a checkpoint, or name the advisor yourself:\n  \
-                     --hint-agent netmcts:models/duel52-split-gen031.d52nn@256",
+                     --hint-agent netmcts:models/duel52-split-az-fifth.d52nn@256",
                     other.name()
                 ))
             }

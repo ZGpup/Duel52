@@ -147,7 +147,7 @@ class Replay:
 @dataclass(frozen=True)
 class Eval:
     #: The AlphaZero agent each checkpoint plays. Empty disables the match.
-    opponent: str = "netmcts:models/duel52-32c-24h-best.d52nn@256"
+    opponent: str = "netmcts:models/duel52-split-az-32c24h.d52nn@256"
     #: Games per checkpoint, seat-paired on deals (rounded up to even).
     games: int = 32
     #: Games for the final checkpoint.

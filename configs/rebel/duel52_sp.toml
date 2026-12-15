@@ -48,7 +48,7 @@ solves_per_shard = 32
 
 [model]
 name = "lane"
-init_from = "models/duel52-32c-24h-best.d52nn"   # trunk + value head; belief weights start at 0
+init_from = "models/duel52-split-az-32c24h.d52nn"   # trunk + value head; belief weights start at 0
 
 [data]
 train_epoch_size = 8192          # `bench` / `sweep` replace this so 10 epochs ≈ 25 minutes
@@ -58,7 +58,7 @@ train_batch_size = 32            # examples (solves); ~32 rows each
 capacity = 60000
 
 [eval]
-opponent = "netmcts:models/duel52-32c-24h-best.d52nn@256"
+opponent = "netmcts:models/duel52-split-az-32c24h.d52nn@256"
 games = 32
 final_games = 100
 workers = 2

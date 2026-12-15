@@ -1,5 +1,5 @@
 #!/bin/bash
-# Item 1a/1b: 32c-24h-best playing itself at 4096 sims, canonical rules. 1a and 1b share this corpus.
+# Item 1a/1b: split-az-32c24h playing itself at 4096 sims, canonical rules. 1a and 1b share this corpus.
 #
 # Estimated ~0.064 games/sec on 32 cores, so 6,144 games is ~27 h. Six chunks of 1,024, each
 # ~4.4 h, because every game of a chunk is in flight at once and they finish together.
@@ -35,7 +35,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 
 exec .venv/bin/python -m duel52.analysis \
     --dataset split-4096 \
-    --agents netmcts:models/duel52-32c-24h-best.d52nn@4096 \
+    --agents netmcts:models/duel52-split-az-32c24h.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
     --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES"

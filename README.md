@@ -12,7 +12,7 @@ to find out is to build a player strong enough to ask.
 
 A Rust toolchain is all you need to play. The engine has zero dependencies, so the build
 resolves nothing and takes about ten seconds. The trained agent ships with the repo,
-[models/duel52-32c-24h-best.d52nn](models/duel52-32c-24h-best.d52nn), 2.3 MB, an ordinary git
+[models/duel52-split-az-32c24h.d52nn](models/duel52-split-az-32c24h.d52nn), 2.3 MB, an ordinary git
 blob with no LFS to install.
 
 ```bash
@@ -31,7 +31,7 @@ cargo build --release
 # game to a file you can replay and ask the model about afterwards (see below).
 ./target/release/duel52 play --config configs/rules/canonical.toml \
     --seed random --record games/mine.jsonl \
-    --opponent netmcts:models/duel52-32c-24h-best.d52nn@8192
+    --opponent netmcts:models/duel52-split-az-32c24h.d52nn@8192
 ```
 
 Every prompt names the rule it is applying, so if you think the engine is wrong you can point
@@ -51,7 +51,7 @@ thinks your chances are after it.
 
 ```bash
 ./target/release/duel52 play --hint \
-    --opponent netmcts:models/duel52-split-lane-gen032.d52nn@4096
+    --opponent netmcts:models/duel52-split-az-seventh.d52nn@4096
 ```
 
 ```text
@@ -60,7 +60,7 @@ thinks your chances are after it.
    ATTACK #3
    PAIR    —
 
- netmcts:models/duel52-split-lane-gen032.d52nn@4096 · it puts you at 52% from here
+ netmcts:models/duel52-split-az-seventh.d52nn@4096 · it puts you at 52% from here
   #  the net would consider                          sims   after
   1  FLIP  lane 2 #1 (7 ²♥) -> reveals 7              41%     61%
   2  ATK   lane 1: your #2 (8 ²♥) -> opp #1           22%     55%
@@ -101,13 +101,13 @@ produced the agent that is now the default.
 
 | Agent | Trunk | The one change |
 |---|---|---|
-| [gen016](models/duel52-split-gen016.d52nn) | flat | The loop itself, from a random init. 57,000 self-play games in 1.94 hours |
-| [gen022](models/duel52-split-gen022.d52nn) | flat | Teacher search raised from 64 simulations to 256 |
-| [gen031](models/duel52-split-gen031.d52nn) | flat | Every training sample relabelled by a random permutation of the three lanes |
+| [split-az-third](runs/third/checkpoints/gen016.d52nn) | flat | The loop itself, from a random init. 57,000 self-play games in 1.94 hours |
+| [split-az-fourth](runs/fourth/checkpoints/gen006.d52nn) | flat | Teacher search raised from 64 simulations to 256 |
+| [split-az-fifth](models/duel52-split-az-fifth.d52nn) | flat | Every training sample relabelled by a random permutation of the three lanes |
 | — | lane | A new root. The lane symmetry built into the *architecture* rather than asked for by augmentation: the trunk runs once per lane with shared weights, so a lane preference is unrepresentable rather than merely small |
-| [lane-gen032](models/duel52-split-lane-gen032.d52nn) | lane `128 x 3` | 80,000 self-play games in 6.96 hours, which is ~5x what the laptop could produce before self-play's network evaluations were batched across games |
+| [split-az-seventh](models/duel52-split-az-seventh.d52nn) | lane `128 x 3` | 80,000 self-play games in 6.96 hours, which is ~5x what the laptop could produce before self-play's network evaluations were batched across games |
 | — | lane `128 x 6` | A third root. Twice the trunk depth, which `--init-from` refuses to warm start into because the shapes disagree — so from a random init again |
-| **[32c-24h-best](models/duel52-32c-24h-best.d52nn)** — the default | lane `128 x 6` | Off the laptop: 24 hours on 32 rented cores, 24,000 self-play games a generation to the laptop's 4,000 |
+| **[split-az-32c24h](models/duel52-split-az-32c24h.d52nn)** — the default | lane `128 x 6` | Off the laptop: 24 hours on 32 rented cores, 24,000 self-play games a generation to the laptop's 4,000 |
 
 The jump in the middle is not a better idea than the ones before it; it is the same loop given
 five times the data per hour. Batching the forward pass across concurrent games made self-play
@@ -116,7 +116,7 @@ a search, so no game's search is altered and a shard is byte-for-byte what an un
 would have written. The detail is in [FINDINGS.md](FINDINGS.md) F4.7 and F4.8.
 
 The jump at the end is compute, and it is the point of having rented it: **+190 Elo over
-`lane-gen032`**, from noise, in one sitting. Depth is what the extra cores were spent on —
+`split-az-seventh`**, from noise, in one sitting. Depth is what the extra cores were spent on —
 in the search path the input layer walks only the observation's ~205 non-zeros and the policy
 head is masked to the legal logits, so the trunk is the whole cost, and a trunk's cost is
 linear in its blocks but quadratic in its width. ⚠️ That run changed **two** things at once,
@@ -126,35 +126,35 @@ compute number. Separating them costs another 24 hours and has not been done.
 Rated against each other at equal simulations, 400 games per pairing, with the first trained
 agent pinned at zero:
 
-| agent | Elo | +/- | expected vs. gen016 |
+| agent | Elo | +/- | expected vs. split-az-third |
 |---|---:|---:|---:|
-| `netmcts:lane-gen032@256` | **+360** | 13 | 0.888 |
-| `netmcts:gen031@256` | +161 | 11 | 0.717 |
-| `netmcts:gen022@256` | +96 | 11 | 0.634 |
-| `netmcts:gen016@256` | 0 | 0 | 0.500 |
+| `netmcts:split-az-seventh@256` | **+360** | 13 | 0.888 |
+| `netmcts:split-az-fifth@256` | +161 | 11 | 0.717 |
+| `netmcts:split-az-fourth@256` | +96 | 11 | 0.634 |
+| `netmcts:split-az-third@256` | 0 | 0 | 0.500 |
 
-The fit puts the last step at +199. Measured head-to-head instead — `lane-gen032` against
-`gen031` directly, 400 games — it is **+167** (0.7238 ± 0.0436, W288 L109 D3). The two are
+The fit puts the last step at +199. Measured head-to-head instead — `split-az-seventh` against
+`split-az-fifth` directly, 400 games — it is **+167** (0.7238 ± 0.0436, W288 L109 D3). The two are
 different estimators of the same quantity and they agree: +199 sits inside the head-to-head
 interval. Elo is not transitive across a game that is not, so where they differ, the direct
 measurement is the one to trust about *those two agents* and the fit is the one to trust about
 the scale as a whole.
 
-⚠️ **`32c-24h-best` is not in that fit.** It is measured only head-to-head so far, against the
+⚠️ **`split-az-32c24h` is not in that fit.** It is measured only head-to-head so far, against the
 agent it had to beat:
 
 | pairing, 400 games at 256 simulations each | score | record | Elo |
 |---|---:|---|---:|
-| `32c-24h-best` vs `lane-gen032` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
+| `split-az-32c24h` vs `split-az-seventh` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
 
-Do not add +190 to `lane-gen032`'s +360 and read off +550. A Bradley–Terry fit is over the
+Do not add +190 to `split-az-seventh`'s +360 and read off +550. A Bradley–Terry fit is over the
 whole table at once, so putting this agent on the scale re-conditions every rating on it — that
-is what moved `gen022` and `gen031` by +5 and +4 when `lane-gen032` was added. The refit is a
+is what moved `split-az-fourth` and `split-az-fifth` by +5 and +4 when `split-az-seventh` was added. The refit is a
 `ladder` run that has not been done.
 
-**gen016 is the floor of the elo system** Five hand-written agents
+**split-az-third is the floor of the elo system** Five hand-written agents
 (random, greedy, flat Monte Carlo, PIMC, information set MCTS) were the benchmark for two
-phases. Already at gen031 the strongest of them lost 200 games to 0, and a rung that loses
+phases. Already at split-az-fifth the strongest of them lost 200 games to 0, and a rung that loses
 every game measures nothing about the winner.
 
 What the agents have taught us about the game is in [FINDINGS.md](FINDINGS.md). That file is
@@ -170,7 +170,7 @@ disagree, which is the only place a strategy insight can come from.
 # `--seed random` picks a fresh deal each time; a number deals that exact game again.
 ./target/release/duel52 play --encoding-slots 21 --seed random \
     --record games/mine.jsonl \
-    --opponent netmcts:models/duel52-32c-24h-best.d52nn@8192
+    --opponent netmcts:models/duel52-split-az-32c24h.d52nn@8192
 
 ./target/release/duel52 replay --record games/mine.jsonl            # what is in the file
 ./target/release/duel52 replay --record games/mine.jsonl --game 1   # walk it
@@ -213,7 +213,7 @@ your seat.
 ```bash
 # The online game uses the rules as written: one shared deck, and the 2 bottoms a card.
 ./target/release/duel52 sandbox --config configs/rules/base.toml --as p0 \
-    --agent netmcts:models/duel52-base-32c-24h-best.d52nn@8192
+    --agent netmcts:models/duel52-base-az-32c24h.d52nn@8192
 ```
 
 The board on the left is the one `play` draws. On the right are the 13 ranks with how many of
@@ -257,7 +257,7 @@ games that look the same from your seat give the identical sandbox, and
 
 [PLAN.md](PLAN.md) has the detail. In short, the next work is not a bigger training run:
 
-1. **Play and record a human series against `32c-24h-best`.** The only external measurement
+1. **Play and record a human series against `split-az-32c24h`.** The only external measurement
    there is.
 2. **Build a card value table.** Whether the thirteen powers are worth comparable amounts is
    the balance question, and nothing answers it yet.

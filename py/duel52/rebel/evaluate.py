@@ -1,7 +1,7 @@
 """Measuring a ReBeL checkpoint: the AlphaZero match, and the analysis corpus.
 
 **The match** (every checkpoint, and a longer one at the end): the checkpoint's TorchScript
-ReBeL agent against a Rust agent — by default ``netmcts:models/duel52-32c-24h-best.d52nn@256``
+ReBeL agent against a Rust agent — by default ``netmcts:models/duel52-split-az-32c24h.d52nn@256``
 — on fixed, colour-paired deals: game ``g`` is deal ``seed + g // 2`` with ReBeL in seat
 ``g % 2``, so both sides play every deal from both seats and every checkpoint plays the same
 deals. The interval is clustered on the deal. Every game is written as a ``duel52-play/1``

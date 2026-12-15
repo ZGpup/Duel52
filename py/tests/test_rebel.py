@@ -16,7 +16,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 CANON = str(ROOT / "configs/rules/canonical.toml")
-BEST = ROOT / "models/duel52-32c-24h-best.d52nn"
+BEST = ROOT / "models/duel52-split-az-32c24h.d52nn"
 
 
 def test_config_rejects_unknown_keys(tmp_path):

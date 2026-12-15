@@ -1,0 +1,68 @@
+# PLAN.md item 8 — R-NaD on the **base (shared-deck) rules**, 3.5 hours on the 12-core M6
+# laptop, to compare against `models/duel52-base-az-32c24h.d52nn` (AlphaZero, 24 h on 32 cores).
+#
+#   caffeinate -i .venv/bin/python -m duel52.rnad run --config configs/rnad-3h-base.toml \
+#       --run-dir runs/rnad-3h-base          # add --resume to continue after a stop
+#
+# This is `rnad-3h.toml` with the game and the trunk changed. Read that file's header for the
+# schedule argument; what moved here, and why:
+#
+#   1. `rules_file = "configs/rules/base.toml"` at `encoding_slots = 21`: the same game and the
+#      same rules stamp (`base-2026-09/8e5b455c61d08e5d`) as `base-az-32c24h`, so the two
+#      checkpoints play each other and share an analysis document.
+#   2. **Lane `128 × 6`, not `128 × 3`** — the AlphaZero agent's trunk. Under R-NaD depth is
+#      nearly free, unlike AlphaZero self-play: learning is ~75% of a step and is dominated by
+#      the `[positions × 2194]` policy tensors, not the trunk. Measured with `bench`, 2026-12-10,
+#      256 games a step, MPS:
+#
+#        lane 128×3   act 0.61 s · learn 1.31 s · 1.92 s/step · 1,879 steps/hour
+#        lane 128×6   act 0.48 s · learn 1.48 s · 1.96 s/step · 1,832 steps/hour
+#
+#      So 3.5 h is ~6,400 steps (~1.6M games); plan on ~5,500 for thermal throttling [ASSUMED].
+#   3. The schedule: `entropy_schedule_size = [600]` gives ~10 regularisation updates, and
+#      `target_network_avg` moves with it to keep τ·size = 10 (`rnad-3h.toml` explains why
+#      the two must move together).
+#   4. A third evaluation opponent, `netpolicy:` on `base-az-32c24h`: AlphaZero's raw
+#      policy, no search. A running yardstick that costs under a second per evaluation.
+#   5. `seed`, a block of its own (see `[run]`).
+
+[game]
+rules_file = "configs/rules/base.toml"
+encoding_slots = 21
+stalemate_value = 0.0
+
+[net]
+arch = "lane"
+width = 128
+blocks = 6
+value_hidden = 128
+
+[rnad]
+device = "auto"
+batch_games = 256
+learner_chunk = 0
+entropy_schedule_size = [600]
+entropy_schedule_repeats = [1]
+target_network_avg = 0.0167
+learning_rate = 5e-4
+eta_reward_transform = 0.2
+adam_b1 = 0.0
+adam_b2 = 0.999
+adam_eps = 1e-7
+nerd_beta = 2.0
+nerd_clip = 10000.0
+c_vtrace = 1.0
+
+[run]
+# Counts learner steps only; evaluations and saves are extra wall clock, a few minutes in all.
+hours = 3.5
+# 110,000,000+. A step consumes `batch_games` game seeds, so rnad-24h-base.toml's 80M block
+# runs to ~100M (78,000 steps × 256). This run uses ~6,400 × 256 ≈ 1.6M.
+seed = 110000000
+threads = 0
+log_every = 10
+# Half the schedule size, so every other evaluation lands right after a regularisation update.
+eval_every = 300
+eval_games = 1000
+eval_opponents = ["random", "greedy", "netpolicy:models/duel52-base-az-32c24h.d52nn"]
+save_every_secs = 300.0

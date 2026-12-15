@@ -192,7 +192,7 @@ not `encoding_slots`, which sizes a tensor rather than changing the game.
 
 Almost every ruleset moves the first and not the second. That is what makes warm starts work,
 and it is also why a shard or checkpoint from another ruleset is **indistinguishable on shape
-alone**. Before `rules_hash` existed, `lane-gen032` would play `--variant base` at full speed
+alone**. Before `rules_hash` existed, `split-az-seventh` would play `--variant base` at full speed
 with no warning, and the score looked exactly like a measurement.
 
 - ⚠️ **It is not checked in `Weights::load`**, because generation 1 of every warm-started run is
@@ -204,7 +204,7 @@ with no warning, and the score looked exactly like a measurement.
   Re-stamping the copied checkpoint was rejected: a run that never promoted a candidate would
   leave an incumbent claiming rules it was never trained on. Until 2026-09-14 every modded warm
   start died scoring its baseline, and `runs/mod-three-vengeance` is what that leaves — an
-  incumbent byte-identical to lane-gen032, no shards, no log.
+  incumbent byte-identical to split-az-seventh, no shards, no log.
 - ⚠️ **An unstamped checkpoint cannot be judged.** None of the six in `models/` carries a stamp.
   Under a modded ruleset they are **refused**; under canonical they are accepted with a loud
   warning, because "probably canonical" is an inference and the mechanism exists not to make
@@ -265,7 +265,7 @@ What follows from a ruleset claiming it, in the order you will hit it:
 
   ```bash
   .venv/bin/python -m duel52.nn widen \
-      --in models/duel52-split-lane-gen032.d52nn --out models/lane-gen032-wide.d52nn \
+      --in models/duel52-split-az-seventh.d52nn --out models/split-az-seventh-wide.d52nn \
       --rules-file configs/rules/seven-shield.toml --encoding-slots 21
   ```
 
@@ -386,7 +386,7 @@ shifted around it". `duel52 card-value` reads a card against the other twelve in
 `CLAUDE.md`'s Commands section before running it — the CONTROL line, and why the column that
 counts is `in hand`.
 
-The canonical baseline, measured on `lane-gen032`, 400 positions, in win-probability points:
+The canonical baseline, measured on `split-az-seventh`, 400 positions, in win-probability points:
 
 | rank | power | kind | in hand | ± | on board | gap |
 |---|---|---|---:|---:|---:|---:|
@@ -411,7 +411,7 @@ large and positive (the Ace, the Queen) means it is in the flip and the card is 
 afterwards; negative (the 8, the 10) means it is the body standing in the lane. The control,
 each rank substituted into the unseen opponent hand, reads a spread of `0.00000`.
 
-⚠️ Three limits. It measures **gen032's value head, not Duel 52**. The sample leans toward
+⚠️ Three limits. It measures **split-az-seventh's value head, not Duel 52**. The sample leans toward
 **early, high-uncertainty positions**, because asking "what if I held an `R`" needs an unseen
 copy of every rank, and only 8.3% of sampled `split` positions have one. And **`mirrored` is out
 of reach**: 0.06% survive, since §9b publishes the removed multiset, so the tool refuses to

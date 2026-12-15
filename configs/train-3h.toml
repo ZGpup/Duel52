@@ -2,18 +2,18 @@
 #
 #   .venv/bin/python -m duel52.train check --config configs/train-3h.toml
 #   .venv/bin/python -m duel52.train run --config configs/train-3h.toml \
-#       --run-dir runs/fifth --init-from models/duel52-split-gen022.d52nn
+#       --run-dir runs/fifth --init-from runs/fourth/checkpoints/gen006.d52nn
 #
 # This is `configs/train-2h.toml` with **one thing changed on purpose**: lane-permutation
 # augmentation. Everything else that moves — the budget, the seed range, the LR tiers, the
 # reference opponent — moves because the run is longer or because the incumbent is now
-# gen022, and none of it is an experiment. That is the whole design: twelve generations of
+# split-az-fourth, and none of it is an experiment. That is the whole design: twelve generations of
 # a reference column, and one change for it to be attributed to.
 #
 # The change. Duel 52 is invariant under any permutation of its three lanes — no rule in
 # `game_rules.md` names a lane, orders them, or tells one from another — so every training
 # sample has six exact relabellings with the same value and the same optimal policy.
-# FINDINGS.md F4.3 measures gen022 not knowing that: its opening prior splits
+# FINDINGS.md F4.3 measures split-az-fourth not knowing that: its opening prior splits
 # .320 / .277 / .403 where it must be .333 each, lane 3 outranks lane 1 in 24 of 24 seeds,
 # and in 46 of 128 probes the top second action changes with the lane the first card went
 # into — 38 of those to a different *verb*. Every parameter spent on that preference is a
@@ -24,18 +24,18 @@
 # plays exactly the game it played yesterday.
 #
 # ⚠️ The mechanism check comes first, and it comes early. F4.3's last row — does the top
-# second action agree across all three lanes — is 28/43 for gen022 and costs two minutes
+# second action agree across all three lanes — is 28/43 for split-az-fourth and costs two minutes
 # with no opponent and no ladder. Run it on generation 1's checkpoint. **If it has not
 # moved, the augmentation is not wired up and this run is a bug report, not a result.**
 #
 # Sizing, measured on the machine this is for (M-series, 8 cores) from runs/fourth's own
 # log: 13.0, 13.0, 13.0, 13.6, 14.2, 13.7, 13.2, 13.5 minutes — call it 13.5. Three hours
 # is therefore 12–13 generations, plus about two minutes before the clock starts for the
-# one-off baseline measurement of gen022 on the panel.
+# one-off baseline measurement of split-az-fourth on the panel.
 
 [game]
 variant = "split"
-# Must match gen022, which is what fixes obs_dim; a mismatch is a refused checkpoint rather
+# Must match split-az-fourth, which is what fixes obs_dim; a mismatch is a refused checkpoint rather
 # than a silent misread. FINDINGS.md F3.1 for why 21 and not the default 16.
 encoding_slots = 21
 # FINDINGS.md F3.6. Near a no-op since the §4 mandatory-action ruling, and kept because an
@@ -43,7 +43,7 @@ encoding_slots = 21
 stalemate_value = 0.0
 
 [net]
-# **Pinned to gen022's trunk by the warm start**, not chosen — `--init-from` refuses a
+# **Pinned to split-az-fourth's trunk by the warm start**, not chosen — `--init-from` refuses a
 # checkpoint whose shape disagrees with this block. Depth is `train-big.toml`'s change to
 # make, on the rented box, from scratch.
 width = 128
@@ -61,8 +61,8 @@ games = 1200
 # adding a single new outcome, so it does not pay for that.
 #
 # And the run *after* this one keeps 256 as well, on evidence rather than on caution:
-# FINDINGS.md F4.4 repeated the search-scaling sweep on gen022 and it does not absorb more
-# search than gen016 did — +222 / +144 / +139 / +104 against F3.8's +252 / +141 / +156 / +69,
+# FINDINGS.md F4.4 repeated the search-scaling sweep on split-az-fourth and it does not absorb more
+# search than split-az-third did — +222 / +144 / +139 / +104 against F3.8's +252 / +141 / +156 / +69,
 # the same +610 Elo end to end. At F4.1's measured 56% teacher discount, 256 → 1024 buys about
 # +78 Elo of teacher quality for three quarters of the games.
 sims = 256
@@ -98,7 +98,7 @@ lane_augment = true
 epochs_per_generation = 0.9
 steps_per_generation = 600
 
-# The rate that produced gen016 and gen022, applied to gen022. Not moved, for the same
+# The rate that produced split-az-third and split-az-fourth, applied to split-az-fourth. Not moved, for the same
 # reason train-2h did not move it: this run already changes one thing.
 lr = 2.0e-3
 weight_decay = 1.0e-4
@@ -142,18 +142,18 @@ min_decisive = 30
 # Matches selfplay.sims: the gate measures the weights at the budget they are trained for.
 sims = 256
 
-# **gen022, not gen016.** The third entry is the run's headline measured every generation
-# instead of once at the end, and it has to be the *shipped* incumbent — gen022 already
-# beats gen016 by 0.615 ± 0.047 (F4.1), so a gen016 column would spend twelve generations
+# **split-az-fourth, not split-az-third.** The third entry is the run's headline measured every generation
+# instead of once at the end, and it has to be the *shipped* incumbent — split-az-fourth already
+# beats split-az-third by 0.615 ± 0.047 (F4.1), so a split-az-third column would spend twelve generations
 # re-measuring a fight that is over. At @256 both sides, so the column reads "does the new
 # net beat the old one" rather than "…given 4× the search".
 #
-# This is also the run's warm start, so the pre-run baseline is gen022 against itself: the
+# This is also the run's warm start, so the pre-run baseline is split-az-fourth against itself: the
 # high-water mark starts at even and every later candidate is measured against the best any
 # promoted checkpoint has managed, not against the incumbent's current score. `random` and
 # `greedy` stay as catastrophe detectors — saturated, cheap, and their saturation is itself
 # information. A veto, never a target.
-reference = ["random", "greedy", "netmcts:models/duel52-split-gen022.d52nn@256"]
+reference = ["random", "greedy", "netmcts:runs/fourth/checkpoints/gen006.d52nn@256"]
 reference_games = 120
 reference_tolerance = 0.05
 

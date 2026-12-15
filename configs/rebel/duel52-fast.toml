@@ -23,14 +23,14 @@ cpu_gen_threads = 3
 solves_per_shard = 8
 
 [model]
-init_from = "models/duel52-32c-24h-best.d52nn"
+init_from = "models/duel52-split-az-32c24h.d52nn"
 
 [data]
 train_epoch_size = 64
 train_batch_size = 16
 
 [eval]
-opponent = "netmcts:models/duel52-32c-24h-best.d52nn@16"
+opponent = "netmcts:models/duel52-split-az-32c24h.d52nn@16"
 games = 4
 final_games = 4
 workers = 2

@@ -148,10 +148,9 @@ class Corpus:
             rest, budget = rest.rsplit("@", 1)
             budget = f"@{budget}"
         stem = Path(rest).stem
-        for prefix in ("duel52-split-", "duel52-"):
-            if stem.startswith(prefix):
-                stem = stem[len(prefix) :]
-                break
+        # Only the project prefix: the rules are the first part of a model's name and a
+        # column should say which game its checkpoint was trained on.
+        stem = stem.removeprefix("duel52-")
         return f"{stem}{budget}"
 
     @property

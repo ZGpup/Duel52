@@ -61,16 +61,16 @@
 # *means* a random init.
 #
 # At 128 and 64 cores that is easy — from-scratch gets 21x the games the whole lane lineage
-# took to produce gen032, so it passes it comfortably. **At 32 cores the margin is thinner and
+# took to produce split-az-seventh, so it passes it comfortably. **At 32 cores the margin is thinner and
 # the fork deserves a real answer:**
 #
 #   | run                             | generations |    games | starts from |
 #   |---------------------------------|------------:|---------:|-------------|
 #   | this file: `128 x 6` from scratch |        46 | 1,104,000 | random init |
-#   | `128 x 3` warm from gen032        |        71 | 1,704,000 | +167 Elo    |
+#   | `128 x 3` warm from split-az-seventh        |        71 | 1,704,000 | +167 Elo    |
 #
 # 1.1M games from scratch is still 11x the lineage's 98,000, so this file's default should
-# clear gen032 — but the warm start gets 55% more games *and* a 167-Elo head start, and at
+# clear split-az-seventh — but the warm start gets 55% more games *and* a 167-Elo head start, and at
 # this core count that is no longer obviously the worse run. **The case for from scratch is
 # that it is the only one of the two that produces something a laptop could not have**, which
 # is what PLAN.md item 7 exists for. The case against is that 32 rented cores is only 4x a
@@ -79,12 +79,12 @@
 # To take the warm start instead: set `[net]` to `width = 128, blocks = 3`, raise
 # `selfplay.games` to 32,000, set `holdout_generation = 1` (a warm-started generation 1 is
 # played by a trained net, so its positions are worth holding out — F4.6 is the record of the
-# other case), and pass `--init-from models/duel52-split-lane-gen032.d52nn`. Do not try to
+# other case), and pass `--init-from models/duel52-split-az-seventh.d52nn`. Do not try to
 # warm-start into `blocks = 6`; it is refused by name, which is the guard working.
 #
 # ## What to read, in order
 #
-#   1. **The `gen032@64` panel column** — the progress chart. Slope, never level: it is a
+#   1. **The `split-az-seventh@64` panel column** — the progress chart. Slope, never level: it is a
 #      deliberate 4:1 search handicap. In `runs/sixth` it read 0.515 while the honest
 #      equal-simulation number was 0.3233, i.e. −128 Elo.
 #   2. **Gate score and promotion rate.** A drift to ~0.50 is convergence at the data scale,
@@ -96,7 +96,7 @@
 #
 #   ./target/release/duel52 match --encoding-slots 21 --games 400 \
 #       --a netmcts:runs/eighth/checkpoints/best.d52nn@256 \
-#       --b netmcts:models/duel52-split-lane-gen032.d52nn@256
+#       --b netmcts:models/duel52-split-az-seventh.d52nn@256
 
 [game]
 variant = "split"
@@ -116,7 +116,7 @@ arch = "lane"
 # cost of a 128 x 3 game, against 192 x 6's 3.1x (the measured table is in
 # `train-24h-128c.toml`). At 32 cores 192 x 6 would buy ~21 generations of 24,000, which is
 # too few policy-improvement iterations for a from-scratch loop however much capacity it has —
-# `runs/sixth` needed 13 generations just to reach −133 Elo against gen031.
+# `runs/sixth` needed 13 generations just to reach −133 Elo against split-az-fifth.
 #
 # Depth before width, and it is why the six blocks survive the quartering while the width does
 # not: in the search path the input layer walks only the observation's ~205 non-zeros and the
@@ -206,7 +206,7 @@ grad_clip = 1.0
 #     was still falling — +0.055 on the reference column against +0.180 for the three
 #     generations after the boundary was moved.
 #   * **Too late merely leaves the tail un-annealed** — but F4.8 shows the tail is worth
-#     having: its `gen031@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
+#     having: its `split-az-fifth@64` column sat at ~0.77 from generation 5 and broke out to ~0.83
 #     exactly when the rate dropped at generation 10, half way in. The first tier here lands
 #     at generation 21 of ~46, the same place.
 #
@@ -285,8 +285,8 @@ sims = 256
 #                         generations. In `runs/third` `greedy` read 0.36 / 0.47 / 0.68 / 0.81
 #                         / 0.89 / 0.95 over seven, which is why `games_for` keys the discount
 #                         to each row's high-water mark and not to the opponent's name.
-#   `gen031@64`         — kept for continuity. Every previous run's log has this column.
-#   `gen032@64`         — **the progress chart.** `runs/seventh`'s best, +167 Elo over gen031
+#   `split-az-fifth@64`         — kept for continuity. Every previous run's log has this column.
+#   `split-az-seventh@64`         — **the progress chart.** `runs/seventh`'s best, +167 Elo over split-az-fifth
 #                         (F4.8) and the strongest agent that exists.
 #
 # ⚠️ **Read the two net rows' slope, never their level.** Both are at **@64** against the
@@ -303,8 +303,8 @@ sims = 256
 reference = [
     "random",
     "greedy",
-    "netmcts:models/duel52-split-gen031.d52nn@64",
-    "netmcts:models/duel52-split-lane-gen032.d52nn@64",
+    "netmcts:models/duel52-split-az-fifth.d52nn@64",
+    "netmcts:models/duel52-split-az-seventh.d52nn@64",
 ]
 # 192 = 6 games per worker at 32 threads, 96 = 3. Same shard-evenness reason as `games`, and
 # 25% smaller than the other two sizings for the same reason `games` is.

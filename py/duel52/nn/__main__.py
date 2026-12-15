@@ -2,8 +2,8 @@
 
     python -m duel52.nn init --out checkpoints/init.d52nn
     python -m duel52.nn inspect checkpoints/init.d52nn
-    python -m duel52.nn widen --in models/duel52-split-lane-gen032.d52nn \\
-        --out models/lane-gen032-reserve.d52nn \\
+    python -m duel52.nn widen --in models/duel52-split-az-seventh.d52nn \\
+        --out models/split-az-seventh-reserve.d52nn \\
         --rules-file configs/rules/seven-shield.toml --encoding-slots 21
 
 ``init`` writes a random-init checkpoint stamped with the engine's own layout hashes, which

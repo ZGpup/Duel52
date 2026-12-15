@@ -2,8 +2,8 @@
 
     # play 2,000 games for each of two agents, in chunks, and render
     .venv/bin/python -m duel52.analysis \\
-        --agents netmcts:models/duel52-split-gen031.d52nn@1000,\\
-netmcts:models/duel52-split-lane-gen032.d52nn@1000 \\
+        --agents netmcts:models/duel52-split-az-fifth.d52nn@1000,\\
+netmcts:models/duel52-split-az-seventh.d52nn@1000 \\
         --games 2000 --chunk 250 --encoding-slots 21 --eval-batch 32
 
     # render whatever corpora are already on disk, playing nothing

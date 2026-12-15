@@ -1,8 +1,8 @@
 #!/bin/bash
-# Item 1b, part 2: 32c-24h-best playing itself at 4096 sims under the MOD-TRAPS rules
+# Item 1b, part 2: split-az-32c24h playing itself at 4096 sims under the MOD-TRAPS rules
 # (two-blast-four-bomb). This is the cross-ruleset control column.
 #
-# 32c-24h-best carries no rules stamp, so under a modded ruleset it is refused unless
+# split-az-32c24h carries no rules stamp, so under a modded ruleset it is refused unless
 # --allow-cross-ruleset is passed. It gets its own dataset, so the two rulesets never share a
 # document. The traps rules ran ~7% slower in the 256-sim corpus, so ~29 h for 6,144.
 #
@@ -28,7 +28,7 @@ CARD_VALUE_GAMES=${CARD_VALUE_GAMES:-2000}
 exec .venv/bin/python -m duel52.analysis \
     --config configs/rules/two-blast-four-bomb.toml \
     --dataset two-blast-four-bomb-4096 \
-    --agents netmcts:models/duel52-32c-24h-best.d52nn@4096 \
+    --agents netmcts:models/duel52-split-az-32c24h.d52nn@4096 \
     --games "$GAMES" --chunk 1024 --seed 1 \
     --threads 32 --eval-batch 32 --encoding-slots 21 \
     --card-value-games "$CARD_VALUE_GAMES" --allow-cross-ruleset

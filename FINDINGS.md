@@ -38,29 +38,29 @@ Phase 1 and Phase 2 results and the build history of the training loop, all of w
 Elo here is an internal coordinate. Every agent on it was written for this project, so a
 rating is a distance between two of our own agents and never an absolute.
 
-**The floor is `gen016`, the first trained agent**, and the ladder was re-anchored on it on
-2026-09-05. Refitted 2026-09-09 with `lane-gen032` added — six pairings, `split`,
+**The floor is `split-az-third`, the first trained agent**, and the ladder was re-anchored on it on
+2026-09-05. Refitted 2026-09-09 with `split-az-seventh` added — six pairings, `split`,
 `encoding_slots = 21`, 400 games per pairing, seeds from 1:
 
 | agent | Elo | +/- | expected vs. anchor |
 |---|---:|---:|---:|
-| `netmcts:lane-gen032@256` | **+360** | 13 | 0.888 |
-| `netmcts:gen031@256` | +161 | 11 | 0.717 |
-| `netmcts:gen022@256` | +96 | 11 | 0.634 |
-| `netmcts:gen016@256` | 0 | 0 | 0.500 |
+| `netmcts:split-az-seventh@256` | **+360** | 13 | 0.888 |
+| `netmcts:split-az-fifth@256` | +161 | 11 | 0.717 |
+| `netmcts:split-az-fourth@256` | +96 | 11 | 0.634 |
+| `netmcts:split-az-third@256` | 0 | 0 | 0.500 |
 
-⚠️ **gen031 and gen022 moved by +4 and +5 from the three-agent fit** (+157, +91). Nothing about
+⚠️ **split-az-fifth and split-az-fourth moved by +4 and +5 from the three-agent fit** (+157, +91). Nothing about
 those agents changed: a Bradley–Terry fit is over the whole table at once, so adding a fourth
 agent re-conditions every rating. Quote a rating with the fit it came from, and never mix rows
 across two fits.
 
-**The last step, two ways.** The fit puts `lane-gen032 − gen031` at +199; measured directly at
+**The last step, two ways.** The fit puts `split-az-seventh − split-az-fifth` at +199; measured directly at
 400 games it is **+167** (0.7238 ± 0.0436, W288 L109 D3). +199 lies inside the head-to-head
 interval, so they agree — but they are different estimators. The direct number is the better
 statement about *those two agents*; the fit is the better statement about the scale.
 
-⚠️ **`32c-24h-best` is not on this scale yet.** It is measured head-to-head only, at +190 over
-`lane-gen032` (F4.9). Do not add that to gen032's +360: a Bradley–Terry fit is over the whole
+⚠️ **`split-az-32c24h` is not on this scale yet.** It is measured head-to-head only, at +190 over
+`split-az-seventh` (F4.9). Do not add that to split-az-seventh's +360: a Bradley–Terry fit is over the whole
 table at once, so putting it on the scale re-conditions every rating here — which is the same
 warning as the +4/+5 above, and it will be larger, because this agent sits further from the
 anchor than any existing row. Putting it on costs a `ladder` run with five agents, ten
@@ -69,22 +69,22 @@ pairings, and it has not been done.
 ```bash
 ./target/release/duel52 ladder --games 400 --seed 1 --variant split \
   --encoding-slots 21 --stalemate-value 0.0 \
-  --anchor netmcts:models/duel52-split-gen016.d52nn@256 \
-  --agents netmcts:models/duel52-split-gen016.d52nn@256,\
-netmcts:models/duel52-split-gen022.d52nn@256,\
-netmcts:models/duel52-split-gen031.d52nn@256,\
-netmcts:models/duel52-split-lane-gen032.d52nn@256
+  --anchor netmcts:runs/third/checkpoints/gen016.d52nn@256 \
+  --agents netmcts:runs/third/checkpoints/gen016.d52nn@256,\
+netmcts:runs/fourth/checkpoints/gen006.d52nn@256,\
+netmcts:models/duel52-split-az-fifth.d52nn@256,\
+netmcts:models/duel52-split-az-seventh.d52nn@256
 ```
 
 ### Why the floor moved (F4.2, extended)
 
 The old ladder was anchored at `random` and carried the five hand-written rungs. It has
-saturated completely. `gen031` beats `ismcts:800`, the strongest of them, **200 games to 0**,
-and `gen022` already beat `greedy` and `pimc:8x1` at essentially 1.000. A rung that loses every
+saturated completely. `split-az-fifth` beats `ismcts:800`, the strongest of them, **200 games to 0**,
+and `split-az-fourth` already beat `greedy` and `pimc:8x1` at essentially 1.000. A rung that loses every
 game carries no information about the winner, and the last full fit showed it: the top agent
 came out at +1788 with a standard error of 58, against 13 to 15 for every hand-written rung.
 A rating driven by a handful of losses is an extrapolation, and it was literal. Against
-`ismcts:800` over 400 games, `gen022` lost **three**, and one game either way in that region
+`ismcts:800` over 400 games, `split-az-fourth` lost **three**, and one game either way in that region
 moves the implied rating by more than 100 Elo. The rung went from 28 games of signal to 3 in a
 single training run, and then to 0.
 
@@ -96,8 +96,8 @@ Two consequences worth keeping:
   changing. Compare gaps over a common rung, never row to row. This trap has caught this
   project twice.
 - **The fit smooths the pairings, and the direct matches disagree slightly.** Measured
-  head-to-head with the sides swapped, `gen031` scores 0.7475 +/- 0.0426 on `gen016` and
-  0.6162 +/- 0.0475 on `gen022`, against the ladder's 0.704 and 0.603. Same games, opposite
+  head-to-head with the sides swapped, `split-az-fifth` scores 0.7475 +/- 0.0426 on `split-az-third` and
+  0.6162 +/- 0.0475 on `split-az-fourth`, against the ladder's 0.704 and 0.603. Same games, opposite
   seat assignment, so the two differ by which agent draws which RNG stream. The intervals
   overlap; the ladder's numbers are the ones to quote because they are one internally
   consistent run.
@@ -112,13 +112,13 @@ from 1, `split`, `two_power = bottom`, `encoding_slots = 21`, 2026-09-05.
 ```bash
 ./target/release/duel52 probe --games 400 --seed 1 --markdown --variant split \
   --encoding-slots 21 --stalemate-value 0.0 --agents \
-  netmcts:models/duel52-split-gen031.d52nn@256,netmcts:models/duel52-split-gen016.d52nn@256,random
+  netmcts:models/duel52-split-az-fifth.d52nn@256,netmcts:runs/third/checkpoints/gen016.d52nn@256,random
 ```
 
 | agent | hand@unlock | won - lost | flip rate | lane conc | attack conc | mean turns | stuck/game | max lane |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **gen031@256** | **6.94** | **+1.13 ± 0.22** | **0.943** | **0.907** | 0.912 | 47.6 | 0.51 | 6 |
-| gen016@256 | 6.55 | +1.00 ± 0.26 | 0.869 | 0.906 | 0.914 | 47.3 | 0.54 | 7 |
+| **split-az-fifth@256** | **6.94** | **+1.13 ± 0.22** | **0.943** | **0.907** | 0.912 | 47.6 | 0.51 | 6 |
+| split-az-third@256 | 6.55 | +1.00 ± 0.26 | 0.869 | 0.906 | 0.914 | 47.3 | 0.54 | 7 |
 | random *(scale only)* | 2.36 | -0.09 ± 0.24 | 0.678 | 0.777 | 0.869 | 39.8 | 0.25 | 17 |
 
 ### The game is two games joined at a seam both players can see coming
@@ -143,15 +143,15 @@ At the seam, out of those 18 cards:
 
 | agent | cards in hand | share of its 18 |
 |---|---:|---:|
-| **gen031** | **6.94** | **39%** |
-| gen016 | 6.55 | 36% |
+| **split-az-fifth** | **6.94** | **39%** |
+| split-az-third | 6.55 | 36% |
 | random | 2.36 | 13% |
 
 The trained agents are the only players measured in this project that finish a game with cards
 unplayed. Every hand-written agent plays 18.0 of its 18.
 
-**Inside their own games, the side holding more at the seam is the side that wins.** gen031
-shows a +1.13 ± 0.22 card gap between the games it won and the games it lost; gen016 shows
+**Inside their own games, the side holding more at the seam is the side that wins.** split-az-fifth
+shows a +1.13 ± 0.22 card gap between the games it won and the games it lost; split-az-third shows
 +1.00 ± 0.26; `random` shows -0.09 ± 0.24. The head-to-head ladder reproduces the same gap in
 all six agent-sides, ranging +0.81 to +1.06, every one of them clearing its own interval.
 
@@ -182,11 +182,11 @@ played from hand that was then turned face up:
 
 | agent | A | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | J | Q | K |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **gen031** | 0.99 | 0.89 | **0.69** | 0.91 | 0.97 | 0.94 | 0.98 | 0.99 | 0.99 | 0.98 | 1.00 | 0.94 | 0.95 |
-| gen016 | 0.94 | 0.71 | **0.59** | 0.80 | 0.92 | 0.90 | 0.91 | 0.97 | 0.90 | 0.94 | 0.97 | 0.87 | 0.86 |
+| **split-az-fifth** | 0.99 | 0.89 | **0.69** | 0.91 | 0.97 | 0.94 | 0.98 | 0.99 | 0.99 | 0.98 | 1.00 | 0.94 | 0.95 |
+| split-az-third | 0.94 | 0.71 | **0.59** | 0.80 | 0.92 | 0.90 | 0.91 | 0.97 | 0.90 | 0.94 | 0.97 | 0.87 | 0.86 |
 | random | 0.68 | 0.66 | 0.67 | 0.65 | 0.71 | 0.67 | 0.64 | 0.71 | 0.69 | 0.68 | 0.68 | 0.67 | 0.69 |
 
-gen031 flips **twelve of thirteen ranks at 0.89 or above**, and the exception is the one card
+split-az-fifth flips **twelve of thirteen ranks at 0.89 or above**, and the exception is the one card
 whose power requires darkness: the 3's Trap fires only if it is killed face-down. The stronger
 agent flips more than the weaker one on every single rank.
 
@@ -200,8 +200,8 @@ looking in a place the strongest available agent says is empty.
 
 | | lane concentration | attack concentration |
 |---|---:|---:|
-| gen031 | 0.907 | 0.912 |
-| gen016 | 0.906 | 0.914 |
+| split-az-fifth | 0.907 | 0.912 |
+| split-az-third | 0.906 | 0.914 |
 | random *(the scale)* | 0.777 | 0.869 |
 
 You need two lanes, not three, and the trained agents put 0.90 of their plays into their
@@ -218,9 +218,9 @@ they differ by 157 Elo. Whatever separates them, it is not lane commitment.
 
 ### 4. Constant powers get flipped first, one-shots last
 
-Mean turn on which each rank is turned face up, ranks sorted by gen031's timing:
+Mean turn on which each rank is turned face up, ranks sorted by split-az-fifth's timing:
 
-| rank | power | type | gen031 | gen016 |
+| rank | power | type | split-az-fifth | split-az-third |
 |---|---|---|---:|---:|
 | 8 | Retaliate | constant | **11.8** | 12.0 |
 | J | Taunt | constant | **12.2** | 14.2 |
@@ -236,14 +236,14 @@ Mean turn on which each rank is turned face up, ranks sorted by gen031's timing:
 | Q | Move | one-shot | 35.3 | 33.6 |
 | 3 | Trap | condition | **36.0** | 34.5 |
 
-`random` spans 1.8 turns and is flat by construction. gen016 spans 22.5 turns and gen031 spans
+`random` spans 1.8 turns and is flat by construction. split-az-third spans 22.5 turns and split-az-fifth spans
 **24.2**, so the effect sharpens with strength.
 
-**All four constant powers are in gen031's earliest five, and the only one-shot among them is
+**All four constant powers are in split-az-fifth's earliest five, and the only one-shot among them is
 the Ace, which buys an action.** Everything else the agent holds. The 3 is last and least
 flipped.
 
-This is cleaner than the same curve on gen016, where the 9 and the 10 sat ninth and tenth,
+This is cleaner than the same curve on split-az-third, where the 9 and the 10 sat ninth and tenth,
 mixed in among one-shots. The stronger agent has sorted the ranks by a rule that can be stated
 in one line: **a constant power is wasted every turn it spends face-down, so flip it as soon as
 it is played; a one-shot is spent when you flip it, so hold it until it pays.** The 3 inverts
@@ -258,13 +258,13 @@ Self-play, first player's score:
 
 | agent | P0 score (95% CI) |
 |---|---|
-| gen031 | 0.5363 ± 0.0689 |
-| gen016 | 0.5062 ± 0.0692 |
+| split-az-fifth | 0.5363 ± 0.0689 |
+| split-az-third | 0.5062 ± 0.0692 |
 | random | 0.5075 ± 0.0689 |
 
 The first player takes one fewer action on turn one, which could have gone either way. Both
 trained agents cover even, and so does uniform play. At 400 games the interval is +/- 0.069,
-which is wide; a 1,000-game run on gen016 previously gave 0.5380 ± 0.0435, also covering even.
+which is wide; a 1,000-game run on split-az-third previously gave 0.5380 ± 0.0435, also covering even.
 
 This is the best-supported result in the file and the only balance question close to answered.
 It is answered for `split` only.
@@ -314,18 +314,18 @@ about that distinction since the first flip-timing curve and should stay careful
 These are findings about the instrument rather than the game, kept because they decide what to
 do next.
 
-### F9.1: two hours of ReBeL reach 0.29 against `32c-24h-best@256`, and data beat search per decision
+### F9.1: two hours of ReBeL reach 0.29 against `split-az-32c24h@256`, and data beat search per decision
 
 `PLAN.md` item 9, branch `rebel`. `configs/rebel/sweep.toml` on `configs/rebel/duel52_sp.toml`:
 canonical split rules, `encoding_slots = 21`, `seed = 1`, value net warm-started from
-`32c-24h-best` (lane `128 × 6`, belief projections zero-initialised, so at epoch 0 it *is*
+`split-az-32c24h` (lane `128 × 6`, belief projections zero-initialised, so at epoch 0 it *is*
 AlphaZero's value head), 64 linear-CFR iterations, uniform root beliefs over K² spliced worlds,
 6 actor processes, **2 hours of training per run on the 8-core laptop**, 2026-12-12. Every match
 is seat-paired on fixed deals from seed `700000001` (game g is deal `700000001 + g/2`, ReBeL in
 seat `g % 2`), so every checkpoint and every run plays the same deals; the opponent file's
 SHA-256 is in every match record (`59f1fa48…28fecf`, the shipped `best`).
 
-| run | depth | K | s / search | examples trained on | final vs `32c-24h-best@256` | first 40 games | first 60 games |
+| run | depth | K | s / search | examples trained on | final vs `split-az-32c24h@256` | first 40 games | first 60 games |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `baseline` | 1 | 16 | 0.07 | ~670,000 | **0.290 ± 0.081** (W28 L70 D2, 100 games) | **10.5 / 40** | **18 / 60** |
 | `k32` | 1 | 32 | 0.22 | ~185,000 | 0.033 ± 0.045 (W2 L58, 60) | 2 / 40 | 2 / 60 |
@@ -391,18 +391,18 @@ it wins its games needs an ablation.
 `configs/train-24h-32c.toml`, split, `encoding_slots = 21`, `run.seed = 30000000`, **24 hours
 on 32 rented cores**, from a random init. The network is lane-equivariant `128 × 6` — 604,005
 parameters, twice the depth of every checkpoint before it. It shipped as
-`models/duel52-32c-24h-best.d52nn` and `…-gen039.d52nn`.
+`models/duel52-split-az-32c24h.d52nn` and `…-gen039.d52nn`.
 
 **The result, 400 games at equal simulations, seeds from 1:**
 
 | | score | record | Elo |
 |---|---:|---|---:|
-| `32c-24h-best@256` vs `lane-gen032@256` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
+| `split-az-32c24h@256` vs `split-az-seventh@256` | **0.7488 ± 0.0424** | W299 L100 D1 | **+190** |
 
 ```bash
 ./target/release/duel52 match --games 400 --seed 1 --encoding-slots 21 \
-    --a netmcts:models/duel52-32c-24h-best.d52nn@256 \
-    --b netmcts:models/duel52-split-lane-gen032.d52nn@256
+    --a netmcts:models/duel52-split-az-32c24h.d52nn@256 \
+    --b netmcts:models/duel52-split-az-seventh.d52nn@256
 ```
 
 **This is the largest single jump the project has measured** — the whole flat lineage was +189
@@ -412,7 +412,7 @@ laptop could not.
 
 ⚠️ **It does not settle what the depth was worth, and the run cannot be asked.** Four times the
 cores and twice the trunk depth moved together, so +190 is the *joint* effect and does not
-decompose. The config is explicit that the fork was close: a `128 × 3` warm start from gen032
+decompose. The config is explicit that the fork was close: a `128 × 3` warm start from split-az-seventh
 would have had 55% more games and a +167 head start, and it might have won. Reading this as
 "depth is what mattered" is exactly the inference the measurement does not support — the same
 shape of error as F4.4's, where better weights were credited with something search did.
@@ -428,7 +428,7 @@ shape and both layout hashes from the header, that generation 39 was reached, an
 `best` and `gen039` have different SHA-256s — that the best-ever checkpoint predates the last
 generation, which is the ordinary case at a 0.52 gate threshold.
 
-### F4.8: the lane network passes gen031 by +167 Elo, in one seven-hour sitting
+### F4.8: the lane network passes split-az-fifth by +167 Elo, in one seven-hour sitting
 
 `runs/seventh`, `configs/train-7h.toml`, split, `encoding_slots = 21`, `run.seed = 6000000`
 so the games span seeds **6,000,000–6,080,000** (4,000 a generation), warm-started from
@@ -439,20 +439,20 @@ so the games span seeds **6,000,000–6,080,000** (4,000 a generation), warm-sta
 
 | | score | | Elo |
 |---|---:|---|---:|
-| vs `gen031@256` **before** the run | 0.3175 ± 0.064 | (200 games) | −133 |
-| vs `gen031@256` **after** | **0.7238 ± 0.044** | W288 L109 D3 | **+167** |
+| vs `split-az-fifth@256` **before** the run | 0.3175 ± 0.064 | (200 games) | −133 |
+| vs `split-az-fifth@256` **after** | **0.7238 ± 0.044** | W288 L109 D3 | **+167** |
 | vs `runs/sixth` best, after | 0.8700 ± 0.033 | W347 L51 D2 | +330 |
 
 **A +300 Elo swing in one sitting**, against +189 for the entire preceding flat lineage
-(gen016 → gen022 → gen031, three runs). The lane-equivariant architecture was never the
+(split-az-third → split-az-fourth → split-az-fifth, three runs). The lane-equivariant architecture was never the
 problem; `runs/sixth` was simply a from-scratch run that had not been given enough games.
 
 ⚠️ **The two rows are not perfectly consistent, and the direct one is the one to quote.**
-+330 over `runs/sixth` and `runs/sixth` at −133 would predict +197 against gen031, not +167.
++330 over `runs/sixth` and `runs/sixth` at −133 would predict +197 against split-az-fifth, not +167.
 Elo is not transitive across a game that is not, and each row carries ±35–40 Elo of its own —
 they are compatible, but a chained estimate is not a measurement.
 
-**What the shape of the run says.** The panel row against `gen031@64`, by generation:
+**What the shape of the run says.** The panel row against `split-az-fifth@64`, by generation:
 
 ```
 0.52 0.65 0.58 0.71 0.76 0.78 0.74 0.77 0.70 0.77 │ 0.83 0.81 0.84 0.80 0.83 0.84 0.77 0.85 0.83 0.81
@@ -594,7 +594,7 @@ so a data augmentation cannot close the last of it." The lane-equivariant networ
 (`PLAN.md` §4.2b) shares one set of weights across the three lanes and lets them interact only
 through their mean, so no parameter is indexed by a lane at all:
 
-| 128 pairs | gen022 | gen031 (augmented) | **runs/sixth gen013** | equivariant |
+| 128 pairs | split-az-fourth | split-az-fifth (augmented) | **runs/sixth gen013** | equivariant |
 |---|---:|---:|---:|---:|
 | opening prior on lane 1 / 2 / 3 | .320 / .277 / .403 | .328 / .331 / .341 | **.333 / .333 / .333** | .333 each |
 | value-head spread (median / max) | 0.068 / 0.178 | 0.034 / 0.088 | **0.000 / 0.000** | 0 |
@@ -610,13 +610,13 @@ that F4.5's `lane_augment` is now an exact no-op: on an equivariant network a re
 gives the identical loss *and* the identical gradient, so F4.5's +82 Elo does not carry over
 and `train-3h-new.toml` sets `lane_augment = false`.
 
-**Strength, honestly.** `runs/sixth` generation 13 against gen031, both at 256 simulations, 300
+**Strength, honestly.** `runs/sixth` generation 13 against split-az-fifth, both at 256 simulations, 300
 games, seed 1: **0.3233 ± 0.0527 (W96 L202 D2), which is −128 Elo.** From scratch in 4.69 hours
 against an agent that is the product of three chained runs. That is a good result for the time
 spent and it is **not** a stronger agent; nothing was shipped to `models/`.
 
-⚠️ The run's own `gen031` reference column reached **0.515**, and that number is a trap. The
-panel scores gen031 at **@64** against the candidate's @256 — a deliberate 4:1 search handicap,
+⚠️ The run's own `split-az-fifth` reference column reached **0.515**, and that number is a trap. The
+panel scores split-az-fifth at **@64** against the candidate's @256 — a deliberate 4:1 search handicap,
 because a from-scratch net would otherwise read 0.00 for most of the run. F3.8 and F4.4 price
 64 → 256 at ~+141 Elo, which is very close to the 128 measured here. Read the slope of that
 column, never its level.
@@ -627,9 +627,9 @@ position; a policy target is the visit distribution and is worthless if the visi
 25% of decisions got 256 simulations and a policy target and 75% got 32 and a value target
 only. Measured on 40 games at 256 sims:
 
-| network | games/sec | vs gen031 |
+| network | games/sec | vs split-az-fifth |
 |---|---:|---:|
-| flat `128x3` (gen031), no capping | 2.0 | 1.00x |
+| flat `128x3` (split-az-fifth), no capping | 2.0 | 1.00x |
 | lane `128x3` + capping | 2.0 | 1.00x |
 | lane `128x4` + capping | 1.7 | 0.85x |
 | lane `128x6` + capping | 1.2 | 0.60x |
@@ -658,7 +658,7 @@ the same mistake `PLAN.md` §4.2 change 5 already records.** The tiers were keye
 generations three hours buys; the run was extended to 4.69 hours, so a sixteenth rate from
 generation 6 was decaying on a clock that no longer existed:
 
-| generations | lr | Δ on the gen031 column |
+| generations | lr | Δ on the split-az-fifth column |
 |---|---:|---:|
 | 6–8 (throttled) | 1.25e-4 | +0.055 over 3 |
 | 9–11 (re-keyed) | 5.0e-4 | +0.180 over 3 |
@@ -686,19 +686,19 @@ Duel 52 is invariant under all six permutations of its three lanes. No rule name
 orders them, or tells one from another. So every training sample has five more exactly correct
 views, free.
 
-gen022 had not learned this. Over 128 positions that are exact relabellings of one another, its
+split-az-fourth had not learned this. Over 128 positions that are exact relabellings of one another, its
 opening prior split .320 / .277 / .403 where it must be .333 each, and it preferred lane 3 in
-24 of 24 seeds. Training gen031 with a random relabelling per sample per draw fixed it:
+24 of 24 seeds. Training split-az-fifth with a random relabelling per sample per draw fixed it:
 
-| 128 pairs | gen016 | gen022 | **gen031** | equivariant |
+| 128 pairs | split-az-third | split-az-fourth | **split-az-fifth** | equivariant |
 |---|---:|---:|---:|---:|
 | opening prior on lane 1 / 2 / 3 | .317 / .328 / .354 | .320 / .277 / **.403** | **.328 / .331 / .341** | .333 each |
 | value-head spread (median / max) | 0.068 / 0.240 | 0.068 / 0.178 | **0.034 / 0.088** | 0 |
 | policy TV between lane pairs (median / max) | 0.133 / 0.290 | 0.152 / 0.362 | **0.039 / 0.103** | 0 |
 | top second action agrees across all three lanes | 24/128 | 82/128 | **114/128** | 128/128 |
 
-It is not a flatter policy, which is the obvious confound: gen031 is the *sharper* net, median
-top prior 0.384 against gen022's 0.380. And the cost of the defect, scored on the same shard
+It is not a flatter policy, which is the obvious confound: split-az-fifth is the *sharper* net, median
+top prior 0.384 against split-az-fourth's 0.380. And the cost of the defect, scored on the same shard
 with and without a relabelling, falls from 0.195 nats to 0.016.
 
 The Elo gain was +82 at equal simulations, the same as the previous run bought by quadrupling
@@ -706,7 +706,7 @@ teacher search. **It does not price the lane bias**, because the run also spent 
 hours of self-play on a checkpoint that had not plateaued, and nothing here divides the two.
 
 Two operational notes for the next run. **Watch the policy TV row at generation 1, not the
-argmax agreement row**: agreement read 86/128 after one generation against gen022's 82/128,
+argmax agreement row**: agreement read 86/128 after one generation against split-az-fourth's 82/128,
 inside noise, while TV had already moved 0.152 to 0.113. And **114/128 is not 128/128**;
 nothing in the architecture enforces the symmetry, so a data augmentation cannot close the
 last of it.
@@ -716,7 +716,7 @@ last of it.
 Search still pays, and it pays a better net the same amount. Elo gained per 4x step in
 simulations, each net played against itself, 300 games a step:
 
-| step | gen022 | gen016 |
+| step | split-az-fourth | split-az-third |
 |---|---:|---:|
 | `netpolicy` to `@64` | +222 | +252 |
 | `@64` to `@256` | +144 | +141 |
@@ -742,7 +742,7 @@ weaker half of every checkpoint so far.
 
 The policy target *is* the search's visit distribution, so generating self-play at 64
 simulations teaches the network to imitate a search hundreds of Elo weaker than the same
-weights already produce. Raising it to 256 produced gen022, +81 Elo on gen016 at equal
+weights already produce. Raising it to 256 produced split-az-fourth, +81 Elo on split-az-third at equal
 simulations over 400 games.
 
 This is the finding that made the run cadence: change one thing, measure it against the
@@ -751,7 +751,7 @@ checkpoint it came from at equal simulations, over enough games to have an inter
 ### F4.3: the lane bias, as originally measured
 
 Superseded by F4.5 and kept because it is what motivated the fix, and because
-`py/tests/test_encoding.py` pins gen022's numbers as a regression test. The full entry is in
+`py/tests/test_encoding.py` pins split-az-fourth's numbers as a regression test. The full entry is in
 `archive/FINDINGS.md`.
 
 ---
@@ -771,8 +771,8 @@ Superseded by F4.5 and kept because it is what motivated the fix, and because
   checkpoints cannot even be loaded against `base` or `mirrored`. Whether the seam, the hoard
   and the concentration survive a shared draw pile is untested.
 - **The human check has started but is not a measurement yet.** The agent lost 0-5 to the owner
-  at gen016, unrecorded. Five recorded games since, all played without hints: 2-0 to the agent
-  against gen022 at 4096 simulations, and 2-1 to the owner against gen031 across 128 and 8192.
+  at split-az-third, unrecorded. Five recorded games since, all played without hints: 2-0 to the agent
+  against split-az-fourth at 4096 simulations, and 2-1 to the owner against split-az-fifth across 128 and 8192.
   So the agent can now take games off the one person who has played it, which it could not
   before. Five games across three budgets and unpaired seeds is a pilot, and the value of the
   corpus is the diagnosis of the losses rather than the score. `PLAN.md` item 1.

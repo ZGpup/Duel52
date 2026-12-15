@@ -1,16 +1,16 @@
 # Duel 52 — self-play analysis: `split`
 
-Generated 2026-10-05 22:15 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-256.html`](two-blast-four-bomb-256.html)
+Generated 2026-12-11 01:43 UTC · corpus schema 1 · figures in [`two-blast-four-bomb-256.html`](two-blast-four-bomb-256.html)
 
 - **variant** — split
 - **ruleset** — two-blast-four-bomb/e108e420b08c8675
-- **trained on other rules** — ⚠️ lane-gen032@256 (trained on `unstamped`) — a control, not a same-rules result
+- **trained on other rules** — ⚠️ split-az-seventh@256 (trained on `unstamped`) — a control, not a same-rules result
 - **the 2's power** — bottom
 - **lanes** — 3, 2 to win
 - **hand size** — 5
 - **stalemate** — 20 quiet turns
 - **deal seeds** — 1–1000
-- **models** — lane-gen032@256, gen019@256
+- **models** — split-az-seventh@256, gen019@256
 - **games per model** — 2,000, 2,000
 
 Every agent plays **itself**. Intervals are 95% and clustered on the deal, since both games of a colour-paired deal hold the same cards. Turn numbers are the player's own turns, 1-based.
@@ -37,7 +37,7 @@ One agent per column, each playing **itself**. Every corpus in this document was
 
 | model | agent | trained on | games | deals | chunks | card rows | games/sec | cpu time |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| lane-gen032@256 | netmcts:models/duel52-split-lane-gen032.d52nn@256 | ⚠️ unstamped | 2,000 | 1,000 | 8 | 81,914 | 0.770 | 0.72 h |
+| split-az-seventh@256 | netmcts:models/duel52-split-az-seventh.d52nn@256 | ⚠️ unstamped | 2,000 | 1,000 | 8 | 81,914 | 0.770 | 0.72 h |
 | gen019@256 | netmcts:runs/mod-traps/checkpoints/gen019.d52nn@256 | two-blast-four-bomb/e108e420b08c8675 | 2,000 | 1,000 | 8 | 82,274 | 0.711 | 0.78 h |
 
 ## First vs second player
@@ -46,7 +46,7 @@ The score of whoever moved first, pooled over both halves of every colour-paired
 
 | model | first-player score | P0 wins | P1 wins | draws | draw rate | separated from 0.500 |
 |---|---:|---:|---:|---:|---:|---:|
-| lane-gen032@256 | 0.5310 ± 0.0244 | 1,053 | 929 | 18 | 0.90% | yes |
+| split-az-seventh@256 | 0.5310 ± 0.0244 | 1,053 | 929 | 18 | 0.90% | yes |
 | gen019@256 | 0.4985 ± 0.0238 | 988 | 994 | 18 | 0.90% | no |
 
 *The figure is in [`two-blast-four-bomb-256.html`](two-blast-four-bomb-256.html#first-vs-second-player).*
@@ -57,7 +57,7 @@ Turns here are the game's, not one player's: a game of 42 turns is 21 each. The 
 
 | model | mean turns | median | p10 – p90 | draw rate | stalemate / mutual / cap | reached unlock | mean unlock turn |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| lane-gen032@256 | 46.6 | 47 | 42 – 51 | 0.90% | 0 / 18 / 0 | 100.0% | 13.0 |
+| split-az-seventh@256 | 46.6 | 47 | 42 – 51 | 0.90% | 0 / 18 / 0 | 100.0% | 13.0 |
 | gen019@256 | 46.5 | 47 | 42 – 50 | 0.90% | 0 / 18 / 0 | 100.0% | 13.0 |
 
 ## Average card play turn
@@ -66,10 +66,10 @@ The owner's own turn on which a card is played from hand, face-down. Base cards 
 
 | model | mean play turn | cards |
 |---|---:|---:|
-| lane-gen032@256 | 10.680 ± 0.046 | 69,914 |
+| split-az-seventh@256 | 10.680 ± 0.046 | 69,914 |
 | gen019@256 | 10.604 ± 0.048 | 70,274 |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 7.55 ± 0.19 | 5,382 | 7.81 ± 0.19 | 5,398 |
 | 2 | Blast | 13.14 ± 0.21 | 5,446 | 10.82 ± 0.21 | 5,582 |
@@ -93,10 +93,10 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 | model | mean flip turn (chosen) | flips | any cause |
 |---|---:|---:|---:|
-| lane-gen032@256 | 10.99 ± 0.05 | 62,387 | 11.02 ± 0.05 |
+| split-az-seventh@256 | 10.99 ± 0.05 | 62,387 | 11.02 ± 0.05 |
 | gen019@256 | 11.17 ± 0.05 | 61,613 | 11.13 ± 0.05 |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 7.61 ± 0.19 | 5,308 | 7.90 ± 0.19 | 5,329 |
 | 2 | Blast | 14.09 ± 0.26 | 4,129 | 13.19 ± 0.26 | 3,618 |
@@ -114,7 +114,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Flips the owner chose, played cards only.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 7.60 ± 0.19 | 7.88 ± 0.19 |
 | 2 | Blast | 13.90 ± 0.24 | 12.60 ± 0.23 |
@@ -132,7 +132,7 @@ The turn a card goes face-up. The main table counts **only flips its owner chose
 
 *Any cause — chosen, cascaded, or sprung.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 15.94 ± 0.19 | 15.88 ± 0.18 |
 | 2 | Blast | 16.23 ± 0.21 | 16.17 ± 0.22 |
@@ -162,10 +162,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean turns face-down (among flipped) | never flipped | mean turns to exit (all cards) |
 |---|---:|---:|---:|
-| lane-gen032@256 | 0.58 ± 0.01 | 5.0% | 0.67 ± 0.02 |
+| split-az-seventh@256 | 0.58 ± 0.01 | 5.0% | 0.67 ± 0.02 |
 | gen019@256 | 0.69 ± 0.02 | 5.4% | 0.79 ± 0.02 |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.08 ± 0.02 | 5,355 | 0.09 ± 0.02 | 5,373 |
 | 2 | Blast | 1.11 ± 0.06 | 4,612 | 1.92 ± 0.10 | 4,525 |
@@ -183,7 +183,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Turns face-down before being flipped, by rank.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.005 ± 0.002 | 0.005 ± 0.002 |
 | 2 | Blast | 0.153 ± 0.010 | 0.189 ± 0.011 |
@@ -201,7 +201,7 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 *Share of played cards of each rank never turned face-up.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.09 ± 0.02 | 0.10 ± 0.02 |
 | 2 | Blast | 1.28 ± 0.06 | 2.14 ± 0.09 |
@@ -227,10 +227,10 @@ Measured in the owner's own turns, so a card flipped on the turn it was played i
 
 | model | mean hand at unlock | median | score of the larger hand | games | tied |
 |---|---:|---:|---:|---:|---:|
-| lane-gen032@256 | 6.51 ± 0.04 | 7 | 0.7266 ± 0.0231 | 1,547 | 22.6% |
+| split-az-seventh@256 | 6.51 ± 0.04 | 7 | 0.7266 ± 0.0231 | 1,547 | 22.6% |
 | gen019@256 | 6.41 ± 0.04 | 6 | 0.7315 ± 0.0226 | 1,581 | 20.9% |
 
-| margin | lane-gen032@256 | gen019@256 |
+| margin | split-az-seventh@256 | gen019@256 |
 |---|---:|---:|
 | +1 | 0.6198 ± 0.0360 | 0.6562 ± 0.0357 |
 | +2 | 0.7925 ± 0.0361 | 0.7431 ± 0.0394 |
@@ -247,7 +247,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 **Read the exclusive table.** It is the score of the games where you held the card and your opponent did not. The inclusive one pools in the games where both held it, and those contribute a win and a loss in symmetric pairs — they pull every rank toward 0.500 without saying anything about the card.
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5669 ± 0.0347 | 1,002 | 0.5554 ± 0.0330 | 1,002 |
 | 2 | Blast | 0.4668 ± 0.0348 | 980 | 0.5209 ± 0.0340 | 980 |
@@ -265,7 +265,7 @@ The opening hand is the one held at the start of that player's **own** first tur
 
 *Score when you hold this rank and the opponent does not.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.5418 ± 0.0219 | 0.5346 ± 0.0208 |
 | 2 | Blast | 0.4802 ± 0.0209 | 0.5125 ± 0.0203 |
@@ -291,7 +291,7 @@ The same two estimators, on the hand held when the last pile emptied. Restricted
 
 The second table is the one to trust. Holding a particular rank at the unlock is partly just holding *more cards*, and the section above shows that is worth something on its own; **adjusted** subtracts the mean score at the same hand size, leaving what is associated with the card rather than with the size of the hand it sits in. It is a difference from 0, not a win rate: `+0.02` is two points of win probability above an average hand of that size.
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.5085 ± 0.0428 | 585 | 0.5383 ± 0.0417 | 627 |
 | 2 | Blast | 0.5917 ± 0.0326 | 1,003 | 0.5732 ± 0.0317 | 1,025 |
@@ -309,7 +309,7 @@ The second table is the one to trust. Holding a particular rank at the unlock is
 
 *Score when you hold this rank at the unlock and the opponent does not.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | -0.0166 ± 0.0386 | +0.0278 ± 0.0377 |
 | 2 | Blast | +0.0447 ± 0.0309 | +0.0102 ± 0.0302 |
@@ -335,10 +335,10 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 | model | pairs declared per player-game | per game (both sides) | player-games with a pair | cards that were ever paired |
 |---|---:|---:|---:|---:|
-| lane-gen032@256 | 0.058 ± 0.008 | 0.12 | 5.6% | 0.6% |
+| split-az-seventh@256 | 0.058 ± 0.008 | 0.12 | 5.6% | 0.6% |
 | gen019@256 | 0.059 ± 0.008 | 0.12 | 5.7% | 0.6% |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.002 ± 0.002 | 6,314 | 0.003 ± 0.002 | 6,330 |
 | 2 | Blast | 0.002 ± 0.001 | 6,300 | 0.002 ± 0.002 | 6,436 |
@@ -356,7 +356,7 @@ A pair is two face-up same-rank cards on one side of one lane, declared with an 
 
 *Share of the cards of each rank that entered play and were ever a member of a declared pair. The rate that is comparable across ranks.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.002 ± 0.001 | 0.002 ± 0.001 |
 | 2 | Blast | 0.001 ± 0.001 | 0.002 ± 0.001 |
@@ -382,10 +382,10 @@ Every card that entered play and was killed, split by which side it was showing 
 
 | model | deaths per game | share of cards that die | died face-up | died face-down |
 |---|---:|---:|---:|---:|
-| lane-gen032@256 | 33.35 | 81.4% | 0.9358 ± 0.0022 | 0.0642 |
+| split-az-seventh@256 | 33.35 | 81.4% | 0.9358 ± 0.0022 | 0.0642 |
 | gen019@256 | 33.29 | 80.9% | 0.9260 ± 0.0023 | 0.0740 |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.977 ± 0.004 | 5,694 | 0.979 ± 0.004 | 5,706 |
 | 2 | Blast | 0.862 ± 0.010 | 4,930 | 0.817 ± 0.012 | 5,157 |
@@ -403,7 +403,7 @@ Every card that entered play and was killed, split by which side it was showing 
 
 *Of the cards of this rank that died, the share that were face-up at the time.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.902 ± 0.008 | 0.901 ± 0.008 |
 | 2 | Blast | 0.783 ± 0.011 | 0.801 ± 0.010 |
@@ -429,10 +429,10 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 | model | flipped by choice | flipped by a cascade | killed face-down | face-down at the end | ever face-up |
 |---|---:|---:|---:|---:|---:|
-| lane-gen032@256 | 0.892 | 0.045 | 0.043 | 0.020 | 0.937 |
+| split-az-seventh@256 | 0.892 | 0.045 | 0.043 | 0.020 | 0.937 |
 | gen019@256 | 0.877 | 0.055 | 0.050 | 0.018 | 0.932 |
 
-| rank | power | lane-gen032@256 | n | gen019@256 | n |
+| rank | power | split-az-seventh@256 | n | gen019@256 | n |
 |---|---|---:|---:|---:|---:|
 | A | Action | 0.995 ± 0.002 | 5,382 | 0.995 ± 0.002 | 5,398 |
 | 2 | Blast | 0.847 ± 0.010 | 5,446 | 0.811 ± 0.011 | 5,582 |
@@ -450,7 +450,7 @@ Every card is played face-down, so this is the whole population: of the cards yo
 
 *Share of each rank played from hand that was flipped face-up, by choice or by a cascade.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | 0.004 ± 0.002 | 0.004 ± 0.002 |
 | 2 | Blast | 0.107 ± 0.009 | 0.149 ± 0.010 |
@@ -480,7 +480,7 @@ Two answers to the same question, by different routes, and they are worth readin
 
 The *dealt* table is the one with an identification argument behind it: the opening hand is dealt at random, so how many of a rank you were dealt is randomly assigned and its coefficient is a causal effect rather than a correlation. The *unlock* table is what you were still holding, which you chose, and it is descriptive.
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | +3.52 ± 0.14 | +2.25 ± 0.13 |
 | 2 | Blast | -3.06 ± 0.13 | -1.19 ± 0.11 |
@@ -498,7 +498,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 *`duel52 card-value`: holding the position fixed, what is this card worth in hand rather than an average card, in win-probability points? Each column is that checkpoint's own value head.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | +5.09 ± 2.89 | +4.30 ± 2.66 |
 | 2 | Blast | -4.30 ± 2.74 | +1.49 ± 2.58 |
@@ -516,7 +516,7 @@ The *dealt* table is the one with an identification argument behind it: the open
 
 ***Dealt.** A logistic fit of the result on how many more of each rank you were dealt than your opponent, relative to an average card, in win-probability points. The opening hand is dealt at random, so this is a randomised comparison rather than a correlation — it is the closest thing here to an experiment.*
 
-| rank | power | lane-gen032@256 | gen019@256 |
+| rank | power | split-az-seventh@256 | gen019@256 |
 |---|---|---:|---:|
 | A | Action | -0.46 ± 4.17 | +3.77 ± 3.78 |
 | 2 | Blast | -2.66 ± 2.88 | -3.09 ± 2.92 |
