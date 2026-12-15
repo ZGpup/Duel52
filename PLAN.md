@@ -27,7 +27,7 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
 | 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
-| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Longer run done (F9.2): 0.431 ± 0.049 after 10 h. Now plays any ruleset as `rebel:<path>.d52nn` through a Rust port of the search, held to Python's by a parity test (F9.3). On `base`, 3 h reach 0.535 ± 0.093 vs `base-az-32c24h@256`, and on `traps` 0.32 (F9.4). Next depth. Item 9 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Longer run done (F9.2): 0.431 ± 0.049 after 10 h, shipped as `split-rebel-10h`. Now plays any ruleset as `rebel:<path>.d52nn` through a Rust port of the search, held to Python's by a parity test (F9.3). On `base`, 3 h reach 0.535 ± 0.093 vs `base-az-32c24h@256`, and on `traps` 0.32 (F9.4). Next depth. Item 9 |
 
 ## What is done
 
@@ -749,7 +749,8 @@ roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
    0.431 ± 0.049 against `split-az-32c24h@256` at 10 h, possibly flat since about epoch 300. A 3 × 3
    grid over test-time K and AlphaZero's simulations (`analysis/rebel-vs-alphazero-grid-d1k16-10h.md`)
    shows no established gain from K, which leaves depth as the search setting to test. The depth
-   ladder below should use these weights (epoch 430) rather than `baseline`'s.
+   ladder below should use these weights (epoch 430) rather than `baseline`'s. They ship as
+   `models/duel52-split-rebel-10h.d52nn`, so the engine can play the ladder with `rebel:<path>@depth:2`.
 2. **Depth at equal data**: `baseline`'s final net searched at depth 2, and `depth2`'s at
    depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
    whether its 37% mixed roots are an unconverged solve.

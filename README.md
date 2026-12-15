@@ -162,10 +162,12 @@ agent names: **R-NaD** (`py/duel52/rnad/`), which learns a mixed strategy withou
 played by sampling its policy (`netsample:<path>`), and **ReBeL** (`py/duel52/rebel/`), which at
 every decision solves a small subgame with CFR over sampled worlds and a learned value net
 (`rebel:<path>`, with `@k:8,iters:32` and similar to set the search). All three play every
-ruleset in `configs/rules/`. Neither has yet beaten `split-az-32c24h`.
+ruleset in `configs/rules/`. Neither has yet beaten `split-az-32c24h`; the closest is
+[split-rebel-10h](models/duel52-split-rebel-10h.d52nn), ten laptop hours of ReBeL, which scores
+0.431 ± 0.049 against it at 256 simulations.
 
 ```bash
-./target/release/duel52 match --a rebel:<run>/ckpt/epoch70.d52nn \
+./target/release/duel52 match --a rebel:models/duel52-split-rebel-10h.d52nn \
     --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 100
 ```
 

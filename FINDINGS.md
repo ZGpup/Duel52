@@ -346,6 +346,10 @@ noise, so a plateau is possible and not established.
 - **Witness bound**: this ReBeL's exploitability is at least 0.38 at K = 16 (0.285 at the
   interval's lower end), from the @1024 cell.
 
+**The engine reproduces it.** Epoch 430 ships as `models/duel52-split-rebel-10h.d52nn`. Played by the
+Rust search on the same 400 deals (`duel52 match --seed 700000001`) it scores **0.429 ± 0.048**
+(W171 L228 D1) against `split-az-32c24h@256`, where the Python search scored 0.431.
+
 **Concealment survives parity.** F9.1 left open whether ReBeL's longer hiding was only a weaker
 agent's habit. Pooled over 3,600 games it keeps a flipped card face-down for 1.06 of its own turns
 against AlphaZero's 0.48, and 23% of its played cards are hidden at turn start against 13%. Both

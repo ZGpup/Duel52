@@ -612,7 +612,9 @@ tensors by name *and* shape, so it refuses across all three and each began from 
 | `split-az-seventh` | lane `128 × 3` | shares no tensor *name* with the flat trunk. From `runs/sixth` (unshipped). Beats split-az-fifth by **+167 Elo**, 0.7238 ± 0.044 over 400 games (F4.8) |
 | `split-az-32c24h`, `split-az-32c24h-gen039` | lane `128 × 6` | same names, wrong *shape*. 24 h on 32 rented cores from noise. Beats split-az-seventh by **+190 Elo**, 0.7488 ± 0.042 over 400 games |
 
-Three more files play other games, so they are not on this scale. **`traps-az-32c24h`** is
+**`split-rebel-10h`** is the one split-deck file from another learner: ReBeL, depth 1, K = 16, 10 laptop
+hours from `split-az-32c24h`'s value head (`FINDINGS.md` F9.2). It plays as `rebel:`, and it loses to
+`split-az-32c24h@256` at 0.431 ± 0.049. Three more files play other games, so they are not on this scale. **`traps-az-32c24h`** is
 `train-24h-32c-mod-traps`, the `two-blast-four-bomb` ruleset, 63 generations from noise. It has
 the same trunk as `split-az-32c24h` and carries a rules stamp, so it is refused under canonical
 rules except by `analyze` / `card-value --allow-cross-ruleset`. **`base-az-32c24h`** is the same
@@ -625,7 +627,7 @@ dated plans for runs on a friend's slurm cluster.
 **Play `split-az-32c24h`.** The other split-deck files are kept because split-az-fifth is the
 agent `split-az-seventh` had to beat, and `split-az-seventh` is the agent `split-az-32c24h` had
 to beat. Every Phase 3 finding is measured on split-az-third and every Phase 4 number against
-it. All seven files in `models/` still load — no layout hash has moved since split-az-third.
+it. All eight files in `models/` still load — no layout hash has moved since split-az-third.
 
 ⚠️ **`best` is not `gen039`** — different SHA-256, so the best-ever checkpoint predates the
 run's last generation, which is the ordinary case and why both ship. ⚠️ **The +190 does not
@@ -664,7 +666,7 @@ names in TOML; `py/duel52/rebel/config.py` lists what differs and why.
 # (k/particles, depth/max_depth, iters/num_iters, linear_update, dcfr, test_policy,
 # sample_leaf, threads).
 .venv/bin/python -m duel52.rebel export --run-dir runs/rebel-sweep/baseline [--epoch 70]
-./target/release/duel52 match --a rebel:runs/rebel-sweep/baseline/ckpt/epoch70.d52nn \
+./target/release/duel52 match --a rebel:models/duel52-split-rebel-10h.d52nn \
     --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 100
 ./target/release/duel52 play --opponent rebel:<path>@k:8,iters:32 --config configs/rules/base.toml
 ```

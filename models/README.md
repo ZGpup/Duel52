@@ -13,8 +13,8 @@ lane-equivariant `128 × 3` is 1.7 MB, because sharing one trunk across the thre
 blocks where width is quadratic.
 
 **A name is `duel52-<rules>-<learner>-<run>`.** The rules are `split`, `base` or `traps`
-(`two-blast-four-bomb`); the learner is `az` (the AlphaZero loop, `py/duel52/train/`) or `rnad`
-(`py/duel52/rnad/`); the run is its directory under `runs/` for a laptop run (`fifth`, `seventh`)
+(`two-blast-four-bomb`); the learner is `az` (the AlphaZero loop, `py/duel52/train/`), `rnad`
+(`py/duel52/rnad/`) or `rebel` (`py/duel52/rebel/`); the run is its directory under `runs/` for a laptop run (`fifth`, `seventh`)
 or the box and clock for a rented one (`32c24h`, `3h`). Each file is its run's best, except where
 a name ends in `-genNNN`: that is a second file from the same run, kept for a reason its row
 gives. Earlier checkpoints of the flat lineage, `split-az-third` and `split-az-fourth`, are not
@@ -34,13 +34,14 @@ the end of this file say where each lives in `runs/`.
 | [duel52-traps-az-32c24h.d52nn](duel52-traps-az-32c24h.d52nn) — **`two-blast-four-bomb` rules** | `split` | 21 | 604,005 | `train-24h-32c-mod-traps`, 24 h on 32 cores, lane `128 × 6` from a random init. **Not a canonical-rules agent** |
 | [duel52-base-az-32c24h.d52nn](duel52-base-az-32c24h.d52nn) — **`base` rules (shared deck)** | `base` | 21 | 604,005 | `train-24h-32c-base`, ~23.3 h on 32 cores, lane `128 × 6` from a random init. **Not a split-deck agent** |
 | [duel52-base-rnad-3h.d52nn](duel52-base-rnad-3h.d52nn) — **`base` rules, R-NaD** | `base` | 21 | 604,005 | `rnad-3h-base`, 3.5 h on the 12-core laptop, lane `128 × 6` from a random init. Plays by sampling its policy (`netsample:`) |
+| [duel52-split-rebel-10h.d52nn](duel52-split-rebel-10h.d52nn) — **ReBeL** | `split` | 21 | 636,773 | `rebel-d1k16-10h`, 10 h on a laptop, lane `128 × 6`, value net warm-started from `split-az-32c24h`. Plays by search only (`rebel:`) |
 | [duel52-split-az-seventh.d52nn](duel52-split-az-seventh.d52nn) — superseded | `split` | 21 | 455,013 | Phase 4 `train-7h`, warm-started from `runs/sixth`, lane-equivariant trunk |
 | [duel52-split-az-fifth.d52nn](duel52-split-az-fifth.d52nn) — superseded | `split` | 21 | 949,267 | Phase 4 `train-3h`, warm-started from split-az-fourth, lane augmentation |
 
 **Play `split-az-32c24h`.** The other split-deck files are kept as **reference points, not as
 second options**: `split-az-fifth` is the agent `split-az-seventh` had to beat, and
 `split-az-seventh` is the agent `split-az-32c24h` had to beat. Every Phase 3 finding is measured
-on `split-az-third`, and every Phase 4 number against it. All seven files load into the same
+on `split-az-third`, and every Phase 4 number against it. All eight files load into the same
 build — the layout hashes have not moved since `split-az-third`.
 
 ⚠️ **The split-deck AlphaZero files are three roots, not one chain.** `--init-from` matches
@@ -321,6 +322,53 @@ Against `base-az-32c24h`, 400 games each, seed 1, scored for this agent:
 cores. What it does show: R-NaD's value head is useful, because the gap narrows when both sides
 search and narrows further with more simulations. Searching at 256 it beats `greedy` 400–0. Its
 score against `greedy` was still rising slowly at the end, from 0.89 at step 3,000 to 0.93.
+
+---
+
+## duel52-split-rebel-10h.d52nn
+
+**The first ReBeL agent shipped** (`PLAN.md` item 9, `FINDINGS.md` F9.2), trained by Abby Chriss
+on a laptop. It plays canonical split-deck rules, and its value net has the same `128 × 6` lane
+trunk as `split-az-32c24h`, which it was warm-started from. It has no policy of its own: every
+decision is a solve, CFR over sampled worlds with this net scoring the leaves. Play it as
+`rebel:<path>`. The header carries the search it trained with (depth 1, K = 16, 64 linear-CFR
+iterations), and `@k:8,iters:32` overrides it.
+
+```bash
+./target/release/duel52 play --opponent rebel:models/duel52-split-rebel-10h.d52nn
+```
+
+### How it was made
+
+| | |
+| --- | --- |
+| Config | `configs/rebel/duel52-d1k16-8h.toml`, resuming F9.1's 2-hour `baseline` at epoch 79 |
+| Started from | `split-az-32c24h`'s trunk and value head, belief projections at zero |
+| Seed | `1` |
+| Rules | `canonical-2026-09/8a9767ea88977b84`, `split`, `encoding_slots = 21` |
+| Games and solves | 25,787 self-play games, 3,653,404 solves, one training example each |
+| Wall clock | 10.0 h of training (2 h + 8 h) on a laptop, 2026-12-12 and 2026-12-13 |
+| This file | epoch **430**, the last: `runs/rebel-d1k16-10h/ckpt/epoch430.torchscript` converted with `duel52.rebel.export`, every ReBeL tensor bit-identical |
+| Network | lane-equivariant, width 128, 6 blocks, value head 128, plus two 128 × 128 belief projections → 636,773 parameters. 95,460 of them are the policy head, copied from `split-az-32c24h` to fill the format and never read by ReBeL |
+| `obs_layout_hash` / `action_layout_hash` | `b1355a841a1fdc4a` / `5169f9461d627b39` |
+| SHA-256 | `cf64f53622e43a82429c50f6acaa9cb9dc56a62bce25301fc53709f32a1347a2` |
+
+### What it is worth
+
+Against `split-az-32c24h@256`, 400 games on the same deals, scored for this agent:
+
+| played by | score | record |
+| --- | ---: | --- |
+| the Python search (F9.2) | 0.431 ± 0.049 | W171 L226 D3 |
+| the engine, from this file | **0.429 ± 0.048** | W171 L228 D1 |
+
+```bash
+./target/release/duel52 match --a rebel:models/duel52-split-rebel-10h.d52nn \
+    --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 400 --seed 700000001
+```
+
+It is level with AlphaZero at 64 simulations (0.499) and well behind at 1024 (0.311), and it keeps
+its cards face-down about twice as long. F9.2 has the full grid and what it does not show.
 
 ---
 
