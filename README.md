@@ -157,6 +157,18 @@ is what moved `split-az-fourth` and `split-az-fifth` by +5 and +4 when `split-az
 phases. Already at split-az-fifth the strongest of them lost 200 games to 0, and a rung that loses
 every game measures nothing about the winner.
 
+**Two more learners sit beside the AlphaZero loop**, and their checkpoints play through the same
+agent names: **R-NaD** (`py/duel52/rnad/`), which learns a mixed strategy without search and is
+played by sampling its policy (`netsample:<path>`), and **ReBeL** (`py/duel52/rebel/`), which at
+every decision solves a small subgame with CFR over sampled worlds and a learned value net
+(`rebel:<path>`, with `@k:8,iters:32` and similar to set the search). All three play every
+ruleset in `configs/rules/`. Neither has yet beaten `split-az-32c24h`.
+
+```bash
+./target/release/duel52 match --a rebel:<run>/ckpt/epoch70.d52nn \
+    --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 100
+```
+
 What the agents have taught us about the game is in [FINDINGS.md](FINDINGS.md). That file is
 the point of the project.
 

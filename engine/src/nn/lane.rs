@@ -544,6 +544,21 @@ impl LaneBody {
     /// which is deliberate: they are ~4% of the cost and every position has a different
     /// legal mask, so batching them would buy nothing and give the two paths a second place
     /// to disagree.
+    /// Row `b`'s pooled trunk output `p`, `width` long — the embedding ReBeL's value net
+    /// reads (`py/duel52/rebel/valuenet.py`'s `LaneTrunk` ends at the same lane mean).
+    pub(super) fn pooled_from_batch(&self, batch: &LaneBatchScratch, b: usize, out: &mut [f32]) {
+        let bs = batch.rows;
+        debug_assert!(b < bs, "row {b} is not in a batch of {bs}");
+        for (j, o) in out.iter_mut().enumerate() {
+            *o = batch.p[j * bs + b];
+        }
+    }
+
+    /// The pooled trunk output a [`Self::trunk`] call left in `scratch`.
+    pub(super) fn pooled(scratch: &LaneScratch) -> &[f32] {
+        &scratch.p
+    }
+
     pub(super) fn unpack_row(
         &self,
         weights: &Weights,

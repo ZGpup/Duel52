@@ -92,6 +92,7 @@ pub mod player;
 pub mod powers;
 pub mod probe;
 pub mod rank;
+pub mod rebel;
 pub mod record;
 pub mod rng;
 pub mod sandbox;

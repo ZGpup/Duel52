@@ -8,6 +8,7 @@
     sweep    --sweep S                       AZ column, every run in S, then the document
     summary  --sweep-dir D                   one table across the runs of a sweep
     exploit  --config C --checkpoint T       exact exploitability (Leduc) of a TorchScript file
+    export   --run-dir D [--epoch N] [--out P]  a checkpoint as a .d52nn: the agent rebel:<P>
 """
 
 from __future__ import annotations
@@ -334,6 +335,14 @@ def cmd_h2h(args) -> int:
     return 0
 
 
+def cmd_export(args) -> int:
+    from .export import export_run
+
+    out = export_run(args.run_dir, args.epoch, args.out)
+    print(f"wrote {out} — play it as rebel:{out}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m duel52.rebel", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -349,6 +358,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("sweep"); p.add_argument("--sweep", required=True)
     p = sub.add_parser("summary"); p.add_argument("--sweep-dir", required=True)
     p = sub.add_parser("exploit"); p.add_argument("--config", required=True); p.add_argument("--checkpoint", required=True)
+    p = sub.add_parser("export", help="a checkpoint as a .d52nn the engine plays as rebel:<path>")
+    p.add_argument("--run-dir", required=True); p.add_argument("--epoch", type=int); p.add_argument("--out")
     p = sub.add_parser("h2h", help="ReBeL vs AlphaZero head-to-head document from the recorded matches")
     p.add_argument("--sweep-dir", default="runs/rebel-sweep"); p.add_argument("--runs", default="baseline,k32,depth2")
     p.add_argument("--epoch0-run", default="baseline"); p.add_argument("--out", default="analysis/rebel-vs-alphazero")
@@ -358,6 +369,7 @@ def main(argv=None) -> int:
     return {
         "check": cmd_check, "bench": cmd_bench, "run": cmd_run, "eval": cmd_eval, "analyze": cmd_analyze,
         "sweep": cmd_sweep, "summary": cmd_summary, "exploit": cmd_exploit, "h2h": cmd_h2h,
+        "export": cmd_export,
     }[args.cmd](args)
 
 

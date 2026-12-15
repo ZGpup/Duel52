@@ -55,7 +55,9 @@ pub fn cmd_sandbox(args: &[String]) -> Result<(), String> {
          --agent netmcts:models/duel52-base-az-32c24h.d52nn@8192",
     )?;
     let checkpoint = match &agent {
-        AgentSpec::NetMcts { checkpoint, .. } | AgentSpec::NetPolicy { checkpoint } => checkpoint.clone(),
+        AgentSpec::NetMcts { checkpoint, .. }
+        | AgentSpec::NetPolicy { checkpoint }
+        | AgentSpec::Rebel { checkpoint, .. } => checkpoint.clone(),
         other => return Err(format!("--agent must be a network, and `{}` is not one", other.name())),
     };
     // A loaded file brings its own rules, and a rule flag beside `--load` overrides them —

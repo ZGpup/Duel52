@@ -1,0 +1,79 @@
+# ReBeL on the `two-blast-four-bomb` ruleset (the 2 and the 4 become face-down traps like the
+# 3; configs/rules/two-blast-four-bomb.toml), 3 hours on the 12-core laptop beside
+# `base-3h.toml`. F9.1's `baseline` recipe (depth 1, K = 16, 64 linear-CFR iterations),
+# warm-started from `traps-az-32c24h` and measured against it.
+#
+#   .venv/bin/python -m duel52.rebel run --config configs/rebel/traps-3h.toml --run-dir runs/rebel-traps-3h
+#
+# 8 actors + 2 eval workers: `base-3h` at 4 actors left the machine ~60% busy, and generation
+# is the bottleneck (the trainer waits on train_gen_ratio), so actors are what to add.
+# train_epoch_size from `bench --set selfplay.cpu_gen_threads=8` on 2026-12-13 (Apple M6,
+# 0.096 s / solve at 5,028 worlds), so 10 epochs ≈ 25 minutes.
+
+seed = 33
+decrease_lr_every = 400
+decrease_lr_times = 2
+grad_clip = 5.0
+exploit = true
+exploit_every = 20
+train_gen_ratio = 4.0
+loss = "huber"
+max_epochs = 10000
+create_validation_set_every = 100
+task = "selfplay"
+
+[optimizer]
+classname = "Adam"
+kwargs = { lr = 3e-4 }
+
+[env]
+game = "duel52"
+rules_file = "configs/rules/two-blast-four-bomb.toml"
+encoding_slots = 21
+particles = 16
+random_action_prob = 0.25
+sample_leaf = true
+belief_mode = "uniform"
+
+[env.subgame_params]
+num_iters = 64
+max_depth = 1
+use_cfr = true
+linear_update = true
+
+[selfplay]
+network_sync_epochs = 1
+dump_dataset_every_epochs = 0
+cpu_gen_threads = 8
+solves_per_shard = 32
+
+[model]
+name = "lane"
+init_from = "models/duel52-traps-az-32c24h.d52nn"
+
+[data]
+train_epoch_size = 29952
+train_batch_size = 32
+
+[replay]
+capacity = 60000
+
+[eval]
+opponent = "netmcts:models/duel52-traps-az-32c24h.d52nn@256"
+games = 32
+final_games = 100
+workers = 2
+progress_opponent = "ismcts:200"
+progress_games = 16
+seed = 700000001
+every_checkpoints = 1
+
+[analysis]
+dataset = "rebel-traps-3h"
+games = 200
+first_seed = 900000001
+
+[run]
+hours = 3.0
+device = "auto"
+checkpoint_every = 10

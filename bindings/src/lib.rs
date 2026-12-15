@@ -1795,6 +1795,41 @@ impl PyWorldSet {
         Ok(PyWorldSet { worlds })
     }
 
+    /// ReBeL's root for the player to move in `game`: up to K² worlds and their prior
+    /// (`engine/src/rebel.rs::root_worlds`). `seeds` is `3·K` little-endian u64s, consumed as
+    /// `duel.py` always consumed them, so a split-deck root is the world set `product` gave.
+    /// Works in every variant: in the base game inconsistent pairs are dropped and the prior
+    /// is weighted. Returns `(worlds, prior)`, the prior as little-endian f64 bytes.
+    #[staticmethod]
+    fn rebel_roots<'py>(
+        py: Python<'py>,
+        game: &PyGame,
+        particles: usize,
+        seeds: &[u8],
+    ) -> PyResult<(PyWorldSet, Bound<'py, pyo3::types::PyBytes>)> {
+        if particles == 0 {
+            return Err(PyValueError::new_err("rebel_roots needs at least one particle"));
+        }
+        if seeds.len() != 8 * 3 * particles {
+            return Err(PyValueError::new_err(format!(
+                "rebel_roots needs 3·K = {} u64 seeds, got {} bytes",
+                3 * particles,
+                seeds.len()
+            )));
+        }
+        if game.state.outcome.is_over() {
+            return Err(PyValueError::new_err("rebel_roots on a finished game"));
+        }
+        let seeds: Vec<u64> = seeds
+            .chunks_exact(8)
+            .map(|c| u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]))
+            .collect();
+        let state = &game.state;
+        let (worlds, prior) =
+            py.detach(|| duel52_engine::rebel::root_worlds(state, particles, &seeds));
+        Ok((PyWorldSet { worlds }, le_bytes(py, &prior)))
+    }
+
     /// The worlds at `indices` (a u32 buffer), in that order.
     fn select(&self, indices: &[u8]) -> PyResult<PyWorldSet> {
         let idx = bytes_u32(indices)?;
@@ -1918,6 +1953,99 @@ impl PyWorldSet {
     }
 }
 
+/// One ReBeL solve in Rust (`engine/src/rebel.rs`), for the parity test and for anything in
+/// Python that wants the engine's solver: build the subgame over `worlds` with `prior`, run
+/// CFR with the `.d52nn` value net at `checkpoint`, and record σ at `sample_iter` (1-based).
+///
+/// Returns every tree index array and every result array the Python `Searcher.solve`
+/// produces, as little-endian bytes (`i64` for indices, `u64` keys, `f64` values), so
+/// `py/tests/test_rebel_parity.py` can compare the two field by field.
+#[pyfunction]
+#[pyo3(signature = (worlds, prior, checkpoint, sample_iter, max_depth=1, num_iters=64,
+                    linear_update=true, dcfr=false, dcfr_alpha=1.5, dcfr_beta=0.0,
+                    dcfr_gamma=2.0, threads=1))]
+#[allow(clippy::too_many_arguments)]
+fn rebel_solve<'py>(
+    py: Python<'py>,
+    worlds: &PyWorldSet,
+    prior: &[u8],
+    checkpoint: &str,
+    sample_iter: usize,
+    max_depth: usize,
+    num_iters: usize,
+    linear_update: bool,
+    dcfr: bool,
+    dcfr_alpha: f64,
+    dcfr_beta: f64,
+    dcfr_gamma: f64,
+    threads: usize,
+) -> PyResult<Bound<'py, PyDict>> {
+    use duel52_engine::rebel::{solve, SearchParams};
+    if worlds.worlds.is_empty() {
+        return Err(PyValueError::new_err("rebel_solve needs at least one world"));
+    }
+    if prior.len() != 8 * worlds.worlds.len() {
+        return Err(PyValueError::new_err("prior must be one f64 per world"));
+    }
+    let prior: Vec<f64> = prior
+        .chunks_exact(8)
+        .map(|c| f64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]))
+        .collect();
+    let config = worlds.worlds[0].config;
+    let weights = duel52_engine::nn::Weights::load(std::path::Path::new(checkpoint), &config)
+        .map_err(PyValueError::new_err)?;
+    let net = duel52_engine::nn::MlpEvaluator::new(weights, &config);
+    let params = SearchParams {
+        max_depth,
+        num_iters,
+        linear_update,
+        dcfr,
+        dcfr_alpha,
+        dcfr_beta,
+        dcfr_gamma,
+        ..SearchParams::default()
+    };
+    params.validate().map_err(PyValueError::new_err)?;
+    if sample_iter == 0 || sample_iter > num_iters {
+        return Err(PyValueError::new_err("sample_iter is 1-based and at most num_iters"));
+    }
+    let roots = worlds.worlds.clone();
+    let s = py.detach(|| solve(roots, &prior, &net, &params, sample_iter, threads.max(1)));
+    let t = &s.tree;
+    let r = &s.result;
+    let i64s = |v: &[usize]| v.iter().map(|&x| x as i64).collect::<Vec<i64>>();
+    let d = PyDict::new(py);
+    d.set_item("n", t.len())?;
+    d.set_item("parent", le_bytes(py, &t.parent))?;
+    d.set_item("node", le_bytes(py, &i64s(&t.node)))?;
+    d.set_item("encoded", le_bytes(py, &t.encoded))?;
+    d.set_item("level_start", le_bytes(py, &i64s(&t.level_start)))?;
+    d.set_item("node_parent", le_bytes(py, &t.node_parent))?;
+    d.set_item("node_key", le_bytes(py, &t.node_key))?;
+    d.set_item("iset", le_bytes(py, &t.iset))?;
+    d.set_item("iset_node", le_bytes(py, &i64s(&t.iset_node)))?;
+    d.set_item("iset_key", le_bytes(py, &t.iset_key))?;
+    d.set_item("iset_rep", le_bytes(py, &i64s(&t.iset_rep)))?;
+    d.set_item("iset_off", le_bytes(py, &i64s(&t.iset_off)))?;
+    d.set_item("iset_n", le_bytes(py, &i64s(&t.iset_n)))?;
+    d.set_item("ia_iset", le_bytes(py, &i64s(&t.ia_iset)))?;
+    d.set_item("ia_action", le_bytes(py, &i64s(&t.ia_action)))?;
+    d.set_item("ia_of", le_bytes(py, &t.ia_of))?;
+    for p in 0..2 {
+        d.set_item(format!("leaf_row{p}"), le_bytes(py, &t.leaf_row[p]))?;
+        d.set_item(format!("leaf_rep{p}"), le_bytes(py, &i64s(&t.leaf_rep[p])))?;
+        d.set_item(format!("root_row{p}"), le_bytes(py, &t.root_row[p]))?;
+        d.set_item(format!("root_key{p}"), le_bytes(py, &t.root_key[p]))?;
+        d.set_item(format!("root_values{p}"), le_bytes(py, &r.root_values[p]))?;
+        d.set_item(format!("root_weights{p}"), le_bytes(py, &r.root_weights[p]))?;
+    }
+    d.set_item("average", le_bytes(py, &r.average))?;
+    d.set_item("sampled", le_bytes(py, &r.sampled))?;
+    d.set_item("sampled_iter", r.sampled_iter)?;
+    d.set_item("leaf_rows", s.leaf_rows)?;
+    Ok(d)
+}
+
 #[pymodule]
 fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__doc__", "Rust engine for Duel 52. Imported via the `duel52` package.")?;
@@ -1926,6 +2054,7 @@ fn _engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyGameBatch>()?;
     m.add_class::<PyAgent>()?;
     m.add_class::<PyWorldSet>()?;
+    m.add_function(wrap_pyfunction!(rebel_solve, m)?)?;
     m.add_function(wrap_pyfunction!(random_play_stats, m)?)?;
     m.add_function(wrap_pyfunction!(power_reference, m)?)?;
     m.add_function(wrap_pyfunction!(ladder_agents, m)?)?;

@@ -93,18 +93,19 @@ Read `game_rules.md` before touching engine code. These six trip people up:
 # Build. The Cargo workspace root is the repo root; `cargo` alone works on the engine only,
 # so the everyday loop does not pay for compiling PyO3.
 cargo build --release                    # engine + the `duel52` CLI
-cargo test                               # 456 tests: rules, determinism, information hiding,
+cargo test                               # 473 tests: rules, determinism, information hiding,
                                          # the Phase 3 encoding path, the lane symmetry, the
                                          # training corpus, the modded power variants, the
                                          # cross-ruleset invariant suite, the encoder reserve
                                          # and its checkpoint bridge, the analysis corpus's
                                          # per-card log, the sandbox, and the R-NaD guards
                                          # (the golden AlphaZero shard, netsample, the linear
-                                         # value head)
-.venv/bin/python -m pytest py/tests -q   # 176 tests, including the analysis reader, the
+                                         # value head), and ReBeL's Rust search
+.venv/bin/python -m pytest py/tests -q   # 207 tests, including the analysis reader, the
                                          # deal-clustered intervals every table carries, the
-                                         # proof that `nn widen` preserves the function, and
-                                         # R-NaD's parity with its reference and Kuhn poker
+                                         # proof that `nn widen` preserves the function,
+                                         # R-NaD's parity with its reference and Kuhn poker,
+                                         # and ReBeL's Rust/Python parity
 
 # Play. Every prompt names the rule it is applying, so a disagreement is easy to point at.
 ./target/release/duel52 play --seed 1                      # you are P0 vs a random bot
@@ -596,7 +597,7 @@ five false refusals). `archive/RENTING.md` is how to get the box. `PLAN.md` §4.
 them in.
 
 **A model's name is `duel52-<rules>-<learner>-<run>`**: `split` / `base` / `traps`, then `az`
-(the AlphaZero loop) or `rnad`, then the run — its `runs/` directory for a laptop run (`fifth`,
+(the AlphaZero loop), `rnad` or `rebel`, then the run — its `runs/` directory for a laptop run (`fifth`,
 `seventh`), the box and clock for a rented one (`32c24h`). `models/` holds each run's best; a
 `-genNNN` suffix marks a second file from the same run. `split-az-third` and `split-az-fourth`
 are not shipped: they are `runs/third/checkpoints/gen016.d52nn` and
@@ -636,7 +637,7 @@ played, games seen and true wall clock are not recoverable — copy it back next
 
 ## ReBeL (`py/duel52/rebel/`, `PLAN.md` item 9)
 
-A third learner beside AlphaZero (and R-NaD on `origin/rnad`): depth-limited CFR over public
+A third learner beside AlphaZero and R-NaD: depth-limited CFR over public
 belief states with a learned PBS value net, structured like facebookresearch/rebel
 (`../rebel`, `conf/c02_selfplay/liars_sp.yaml`). Configs in `configs/rebel/` use rebel's key
 names in TOML; `py/duel52/rebel/config.py` lists what differs and why.
@@ -655,7 +656,27 @@ names in TOML; `py/duel52/rebel/config.py` lists what differs and why.
 .venv/bin/python -m duel52.rebel h2h --sweep-dir runs/rebel-sweep   # ReBeL vs AlphaZero, same games
 .venv/bin/python -m duel52.rebel.grid --run-dir runs/rebel-d1k16-10h \
     --ks 8,16,32 --sims 64,256,1024 --games 400    # one checkpoint, K x AlphaZero sims; resumable
+
+# A ReBeL net is an agent like the other two. `export` writes the run's TorchScript checkpoint
+# as a .d52nn (the trainer also writes ckpt/epoch{N}.d52nn beside each one now), and the engine
+# plays it as `rebel:<path>` everywhere an agent is named: play, match, ladder, analyze,
+# sandbox, --hint. The header carries the search it trained with; `@key:val,...` overrides it
+# (k/particles, depth/max_depth, iters/num_iters, linear_update, dcfr, test_policy,
+# sample_leaf, threads).
+.venv/bin/python -m duel52.rebel export --run-dir runs/rebel-sweep/baseline [--epoch 70]
+./target/release/duel52 match --a rebel:runs/rebel-sweep/baseline/ckpt/epoch70.d52nn \
+    --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 100
+./target/release/duel52 play --opponent rebel:<path>@k:8,iters:32 --config configs/rules/base.toml
 ```
+
+- **The search exists twice, and `py/tests/test_rebel_parity.py` is what makes it one.**
+  `engine/src/rebel.rs` (play) is `tree.py` + `cfr.py` + `search.py` (training) operation for
+  operation. The test hands both the same roots and stopping iteration and checks the tree
+  **index for index**, then strategies and root values to a tolerance. ⚠️ Change one solver
+  and the test fails until the other follows, which is the point. ⚠️ Strategies are compared at
+  12 CFR iterations on purpose: regret matching magnifies float32 leaf noise near a tie, so at
+  64 iterations even Python against *itself*, perturbed by 1e-7, differs by 0.06 (`FINDINGS.md`
+  F9.3). Do not "fix" a widened tolerance by raising the iteration count.
 
 `h2h` writes `analysis/rebel-vs-alphazero.{md,html}` from the recorded matches: each final match
 (and `baseline`'s epoch 0) re-extracted by the engine and split by seat into ReBeL's and
@@ -668,9 +689,14 @@ lives in `analysis/rebel-vs-alphazero/NOTES.md` — rewrite it when the runs mov
 
 - **Beliefs are sampled, not enumerated.** Each root draws K hidden states per player —
   the actor's true half plus K−1 `determinize_public()` halves, and K opponent halves from
-  `determinize(me)` — and splices every pair (`WorldSet.product`): K² worlds, uniform prior.
+  `determinize(me)` — and splices every pair, x-major, in the engine
+  (`WorldSet.rebel_roots` → `rebel::root_worlds` → `GameState::splice_world`). Split decks:
+  K² worlds at a uniform prior, exactly the grid `WorldSet.product` gave. **The shared deck
+  (`base`)**: a pair is dropped when the deck cannot hold both halves, the rest are weighted,
+  and the prior is not uniform. 0.91 of K² survive at the deal and 0.43 late (`FINDINGS.md`
+  F9.3). Every ruleset in `configs/rules/` plays (`rebel_plays_every_registered_ruleset`).
   Uniform roots mean beliefs move inside a search but nothing carries between searches;
-  Leduc's `belief_mode = "propagate"` vs `"uniform"` prices that. Split-deck variants only.
+  Leduc's `belief_mode = "propagate"` vs `"uniform"` prices that.
 - **`public_key` / `info_key` are the tree's identity** (`engine/src/pbs.rs`). `info_key` is
   exact; a hash of the observation tensor would merge bottomed-card orders (`encode.rs`
   encodes only the bottom-most). Infosets are `(public node, info_key)`, and the tree
@@ -678,7 +704,12 @@ lives in `analysis/rebel-vs-alphazero/NOTES.md` — rewrite it when the runs mov
 - **The value net equals the AlphaZero value head at init** (`test_value_equals_az_value_at_init`):
   trunk, `value1`, `value2` come from `model.init_from`; the belief projections start at zero.
 - **Checkpoints, as rebel:** every `run.checkpoint_every` (10) epochs, `ckpt/epoch{N}.ckpt`
-  and `ckpt/epoch{N}.torchscript`; an epoch is `train_epoch_size // train_batch_size` steps.
+  and `ckpt/epoch{N}.torchscript`, plus `ckpt/epoch{N}.d52nn` for the engine; an epoch is
+  `train_epoch_size // train_batch_size` steps. The `.d52nn` holds the trunk and value head
+  under AlphaZero's tensor names, the policy head copied from `model.init_from` (ReBeL never
+  reads it), `w_self`/`w_opp` appended, and `learner=rebel` + `rebel_search=` in the header —
+  keys written only for ReBeL, so every other checkpoint is byte-identical. It round-trips:
+  `model.init_from` naming it restores the belief weights too.
   ⚠️ `torch.jit` is deprecated in torch 2.x; `valuenet.script` silences that warning only.
 - **Exact exploitability is Leduc-only.** On Duel 52 each checkpoint plays
   `eval.opponent` (default `netmcts:split-az-32c24h@256`) on fixed seat-paired deals, and the
@@ -805,7 +836,7 @@ where lanes and cards are numbered from 1.
 | `engine/src/encode.rs` | Observation and action tensors, and the layout hashes that pin them |
 | `engine/src/nn/` | Weights, the `.d52nn` checkpoint format, and the reference forward pass. `mlp.rs` is the flat network and dispatches to `lane.rs`, the lane-equivariant one, on `arch.kind` |
 | `engine/src/nn/lane.rs` | The lane-equivariant forward pass. Its module header carries the equations both languages implement |
-| `engine/src/agents/` | The five ladder rungs plus `netpolicy`, `netmcts` and `netsample` (a checkpoint's policy sampled — how an R-NaD net plays), and the evaluation in `eval.rs` |
+| `engine/src/agents/` | The five ladder rungs plus `netpolicy`, `netmcts` and `netsample` (a checkpoint's policy sampled — how an R-NaD net plays), the `rebel` agent's spec (its search is `rebel.rs`), and the evaluation in `eval.rs` |
 | `engine/src/selfplay.rs` | Self-play generation and the `.d52sp` trajectory shard |
 | `engine/src/ladder.rs`, `elo.rs` | Round robin, and the Bradley–Terry rating fit. `run_games` is the threaded, batched game loop; `GameSink` is how a second consumer gets whole games out of it without a second copy of the batching |
 | `engine/src/probe.rs` | Instrumented play — where the Phase 2 findings come from. Also `CardRecord`, the per-card life the analysis corpus is written from |
@@ -816,8 +847,9 @@ where lanes and cards are numbered from 1.
 | `py/duel52/train/` | The AZ loop: replay buffer, trainer, generation driver. Gradients only |
 | `py/duel52/rnad/` | The R-NaD learner (`PLAN.md` item 8), beside `train/`: `core.py` is the reference arithmetic, `actor.py` plays a batch through `GameBatch`, `learner.py` is one step over the four networks, `loop.py` is the run. Imports `train/`'s config classes; `train/` never imports it |
 | `py/duel52/lanes.py` | `FINDINGS.md` F4.3's lane-symmetry metric, for one checkpoint. Analysis; the permutation tables it compares against come from `encode.rs` |
-| `engine/src/pbs.rs` | ReBeL's engine support: `splice`, `public_key`, `info_key`, `expand`, `advance_forced`. `determinize.rs` gained `determinize_public` (a knower mask of 0) |
-| `py/duel52/rebel/` | ReBeL: subgame tree and CFR over sampled worlds, the PBS value net, actors, the rebel-style trainer, the AlphaZero match and the records corpus |
+| `engine/src/pbs.rs` | ReBeL's engine support: `splice`, `splice_world` (any ruleset, weighted on the shared deck), `public_key`, `info_key`, `expand`, `advance_forced`. `determinize.rs` gained `determinize_public` (a knower mask of 0) |
+| `engine/src/rebel.rs` | ReBeL's search in Rust — roots, tree, CFR, the PBS leaf net, and `RebelAgent` (`rebel:<path>`). Python's solver, ported; `py/tests/test_rebel_parity.py` holds them equal. `engine/tests/rebel_search.rs` is its named tests |
+| `py/duel52/rebel/` | ReBeL: subgame tree and CFR over sampled worlds, the PBS value net, actors, the rebel-style trainer, the AlphaZero match and the records corpus. `export.py` writes the value net as a `.d52nn` |
 | `py/duel52/analysis/` | The comparison document. `metrics.py` is the registry — **one function per question**, and that is the file to edit to add one. `stats.py` holds the deal-clustered intervals every table uses; `charts.py` is dependency-free SVG |
 
 Three structural points that are easy to undo by accident:

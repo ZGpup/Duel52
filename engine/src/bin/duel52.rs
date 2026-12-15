@@ -2284,6 +2284,10 @@ struct Advisor {
     searcher: Option<duel52_engine::NetMctsAgent>,
     /// Set only when there is no searcher: the policy is then the whole of the opinion.
     evaluator: Option<std::sync::Arc<duel52_engine::nn::MlpEvaluator>>,
+    /// A ReBeL advisor solves a subgame instead: its opinion is the CFR strategy at your
+    /// information set, and its estimate is that set's root value. Determinizes from your
+    /// information set exactly as `netmcts` does, so it cannot see the deal either.
+    rebel: Option<duel52_engine::rebel::RebelAgent>,
 }
 
 /// One row of a hint: a move, and why the advisor rates it where it does.
@@ -2294,6 +2298,8 @@ enum Opinion {
     Searched { share: f32, win: Option<f32> },
     /// No search: the policy prior is the whole opinion.
     Prior(f32),
+    /// ReBeL: the probability the solved strategy plays this move.
+    Strategy(f32),
 }
 
 /// What the advisor made of one position, ready to draw.
@@ -2320,6 +2326,23 @@ impl Advisor {
             duel52_engine::nn::evaluator_for(std::path::Path::new(path), config)
                 .map_err(|e| format!("--hint cannot load {path}: {e}"))
         };
+        if let AgentSpec::Rebel { checkpoint, overrides, threads } = spec {
+            load(checkpoint)?;
+            let rebel = duel52_engine::rebel::RebelAgent::derived(
+                checkpoint.clone(),
+                overrides,
+                seed ^ 0xADD1CE,
+                11,
+                *threads,
+            );
+            return Ok(Advisor {
+                name: spec.name(),
+                top,
+                searcher: None,
+                evaluator: None,
+                rebel: Some(rebel),
+            });
+        }
         let (searcher, evaluator) = match spec {
             AgentSpec::NetMcts { checkpoint, sims } => {
                 load(checkpoint)?;
@@ -2349,17 +2372,41 @@ impl Advisor {
             top,
             searcher,
             evaluator,
+            rebel: None,
         })
     }
 
     /// Whether a decision costs a search, and so whether it is worth saying so on screen.
     fn searches(&self) -> bool {
-        self.searcher.is_some()
+        self.searcher.is_some() || self.rebel.is_some()
     }
 
     /// What the advisor would play here, best first. `legal` must be `state.legal_actions()`
     /// for `state`, and `observer` is who the moves are described to.
     fn advise(&mut self, state: &GameState, legal: &[Action], observer: Option<Player>) -> Hint {
+        if let Some(rebel) = self.rebel.as_mut() {
+            let (win, policy) = rebel.analyse(state);
+            let mut rows: Vec<(usize, f32)> = legal
+                .iter()
+                .enumerate()
+                .map(|(i, a)| {
+                    let enc = duel52_engine::encode_action(a, state);
+                    let p = policy.iter().find(|(e, _)| *e == enc).map_or(0.0, |(_, p)| *p);
+                    (i, p as f32)
+                })
+                .collect();
+            // Most likely first; `sort_by` is stable, so ties keep the menu's order.
+            rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+            rows.truncate(self.top);
+            return Hint {
+                agent: self.name.clone(),
+                win: win as f32,
+                moves: rows
+                    .into_iter()
+                    .map(|(i, p)| (describe_move(state, legal[i], observer), Opinion::Strategy(p)))
+                    .collect(),
+            };
+        }
         let (win, mut ranked) = match self.searcher.as_mut() {
             Some(searcher) => {
                 let result = searcher.search(state, legal);
@@ -2429,11 +2476,12 @@ impl Hint {
     /// The block that goes between the menu and the prompt.
     fn render(&self) -> String {
         let searched = matches!(self.moves.first(), Some((_, Opinion::Searched { .. })));
+        let solved = matches!(self.moves.first(), Some((_, Opinion::Strategy(_))));
         let mut out = format!(
             "\n {} · it puts you at {:.0}% from here{}\n",
             self.agent,
             self.win * 100.0,
-            if searched { "" } else { " · no search" },
+            if searched || solved { "" } else { " · no search" },
         );
         // Trimmed, because the policy-only variant leaves the last column empty and a screen
         // that is redrawn on every keystroke should not carry a tail of spaces into the
@@ -2446,7 +2494,14 @@ impl Hint {
         out.push_str(&row(
             "#".to_string(),
             "the net would consider".to_string(),
-            if searched { "sims" } else { "prior" }.to_string(),
+            if searched {
+                "sims"
+            } else if solved {
+                "plays"
+            } else {
+                "prior"
+            }
+            .to_string(),
             if searched { "after" } else { "" }.to_string(),
         ));
         out.push('\n');
@@ -2462,6 +2517,8 @@ impl Hint {
                     },
                 ),
                 Opinion::Prior(p) => (format!("{p:.3}"), String::new()),
+                // A mixed strategy is the point of ReBeL, so the probability is the column.
+                Opinion::Strategy(p) => (format!("{:.0}%", p * 100.0), String::new()),
             };
             out.push_str(&row(
                 (i + 1).to_string(),

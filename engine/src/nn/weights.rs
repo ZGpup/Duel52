@@ -286,7 +286,33 @@ pub struct Weights {
     /// `value_head=linear`, **written only when true** — so every AlphaZero checkpoint, which
     /// has no such line, reads back as `false` and evaluates bit-for-bit as before.
     pub linear_value: bool,
+    /// ReBeL's belief projections, present exactly when the header says `learner=rebel`.
+    ///
+    /// `PLAN.md` item 9. A ReBeL checkpoint is an AlphaZero-shaped checkpoint — same trunk,
+    /// same tensor names, same `value1`/`value2` — plus two `value_hidden × width` matrices
+    /// that read the belief summaries (`py/duel52/rebel/valuenet.py`). They are appended
+    /// after every [`Arch::params`] tensor, so the index of every existing tensor is unchanged
+    /// and [`super::MlpEvaluator`] needs no second layout. `None` is every other checkpoint,
+    /// whose header and bytes are exactly what they were before ReBeL existed.
+    pub belief: Option<Belief>,
 }
+
+/// The ReBeL head's extra weights and the search a checkpoint was trained with.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Belief {
+    /// `w_self.weight`, `value_hidden × width`: projects the belief summary over the scored
+    /// player's own information sets.
+    pub w_self: Vec<f32>,
+    /// `w_opp.weight`, `value_hidden × width`: the same for the opponent's.
+    pub w_opp: Vec<f32>,
+    /// The `rebel_search` header line verbatim (`particles:16,max_depth:1,…`), or empty when
+    /// the writer recorded none. [`crate::rebel::SearchParams::parse`] reads it, so the format
+    /// carries the string and the agent owns its meaning.
+    pub search: String,
+}
+
+/// The names the belief tensors carry in `param_order`, in file order.
+pub const BELIEF_PARAMS: [&str; 2] = ["w_self.weight", "w_opp.weight"];
 
 impl Weights {
     /// Look a tensor up by its position in [`Arch::params`].
@@ -340,7 +366,26 @@ impl Weights {
             arch,
             params,
             linear_value: false,
+            belief: None,
         }
+    }
+
+    /// This network with ReBeL belief projections drawn from `seed`, for tests that need a
+    /// ReBeL checkpoint without Python. Small weights, so the summaries move values a little
+    /// rather than saturating the `tanh`.
+    pub fn with_random_belief(mut self, seed: u64, search: &str) -> Weights {
+        let mut rng = Rng::derive(seed, 0x4245_4C49_4546_0001);
+        let n = self.arch.value_hidden * self.arch.width;
+        let bound = 1.0 / (self.arch.width as f32).sqrt();
+        let mut draw = || (0..n).map(|_| bound * uniform(&mut rng)).collect::<Vec<f32>>();
+        let w_self = draw();
+        let w_opp = draw();
+        self.belief = Some(Belief {
+            w_self,
+            w_opp,
+            search: search.to_string(),
+        });
+        self
     }
 
     /// Read a checkpoint, checking it against `config`.
@@ -380,7 +425,24 @@ impl Weights {
     /// The `value_head` line is written only when it is `linear`, so a `tanh` checkpoint's
     /// header is byte-identical to the one this build wrote before the key existed.
     pub fn header_string_with(arch: &Arch, linear_value: bool, config: &GameConfig) -> String {
-        let names: Vec<String> = arch.params().into_iter().map(|(n, _)| n).collect();
+        Weights::header_string_full(arch, linear_value, None, config)
+    }
+
+    /// The full header, including the ReBeL lines when `belief` is `Some(search)`.
+    ///
+    /// `learner=rebel` and `rebel_search` follow `value_head`, which is where
+    /// `py/duel52/nn/checkpoint.py::_header_text` writes `learner` too — key order is part of
+    /// the format, because both sides write these files and they are byte-reproducible.
+    pub fn header_string_full(
+        arch: &Arch,
+        linear_value: bool,
+        belief: Option<&str>,
+        config: &GameConfig,
+    ) -> String {
+        let mut names: Vec<String> = arch.params().into_iter().map(|(n, _)| n).collect();
+        if belief.is_some() {
+            names.extend(BELIEF_PARAMS.iter().map(|s| s.to_string()));
+        }
         let mut s = String::new();
         let _ = writeln!(s, "obs_dim={}", arch.obs_dim);
         let _ = writeln!(s, "action_dim={}", arch.action_dim);
@@ -399,6 +461,12 @@ impl Weights {
         }
         if linear_value {
             let _ = writeln!(s, "value_head=linear");
+        }
+        if let Some(search) = belief {
+            let _ = writeln!(s, "learner=rebel");
+            if !search.is_empty() {
+                let _ = writeln!(s, "rebel_search={search}");
+            }
         }
         let _ = writeln!(s, "obs_layout_hash={:016x}", obs_layout_hash(config));
         let _ = writeln!(s, "action_layout_hash={:016x}", action_layout_hash(config));
@@ -482,13 +550,19 @@ impl Weights {
     }
 
     pub fn to_bytes(&self, config: &GameConfig) -> Vec<u8> {
-        let header = Weights::header_string_with(&self.arch, self.linear_value, config);
+        let header = Weights::header_string_full(
+            &self.arch,
+            self.linear_value,
+            self.belief.as_ref().map(|b| b.search.as_str()),
+            config,
+        );
         let mut out = Vec::with_capacity(16 + header.len() + 4 * self.arch.param_count());
         out.extend_from_slice(CHECKPOINT_MAGIC);
         out.extend_from_slice(&CHECKPOINT_VERSION.to_le_bytes());
         out.extend_from_slice(&(header.len() as u32).to_le_bytes());
         out.extend_from_slice(header.as_bytes());
-        for tensor in &self.params {
+        let belief = self.belief.iter().flat_map(|b| [&b.w_self, &b.w_opp]);
+        for tensor in self.params.iter().chain(belief) {
             for v in tensor {
                 out.extend_from_slice(&v.to_le_bytes());
             }
@@ -616,8 +690,22 @@ impl Weights {
             "action_layout_hash",
         )?;
 
+        // `learner` is metadata for every learner but ReBeL, whose two extra tensors change
+        // the payload. An absent key, or `rnad`, reads exactly as before.
+        let rebel = fields.iter().any(|(k, v)| *k == "learner" && *v == "rebel");
+        let search = fields
+            .iter()
+            .find(|(k, _)| *k == "rebel_search")
+            .map(|(_, v)| v.to_string())
+            .unwrap_or_default();
+
         let declared: Vec<&str> = get("param_order")?.split(',').collect();
-        let expected = arch.params();
+        let mut expected = arch.params();
+        if rebel {
+            for name in BELIEF_PARAMS {
+                expected.push((name.to_string(), arch.value_hidden * arch.width));
+            }
+        }
         if declared.len() != expected.len() {
             return Err(format!(
                 "param_order lists {} tensors, but a {}-block network has {}",
@@ -636,7 +724,7 @@ impl Weights {
         }
 
         // --- the payload -------------------------------------------------------------
-        let need = 4 * arch.param_count();
+        let need = 4 * expected.iter().map(|(_, n)| n).sum::<usize>();
         let payload = &bytes[header_end..];
         if payload.len() != need {
             return Err(format!(
@@ -659,10 +747,22 @@ impl Weights {
             }
             params.push(tensor);
         }
+        let belief = if rebel {
+            let w_opp = params.pop().expect("two belief tensors were read");
+            let w_self = params.pop().expect("two belief tensors were read");
+            Some(Belief {
+                w_self,
+                w_opp,
+                search,
+            })
+        } else {
+            None
+        };
         Ok(Weights {
             arch,
             params,
             linear_value,
+            belief,
         })
     }
 }

@@ -353,7 +353,119 @@ impl MlpEvaluator {
                 .is_some()
                 .then(|| LaneBatchScratch::new(arch, cap.max(1))),
             row: Scratch::new(arch),
+            cap: cap.max(1),
         }
+    }
+
+    // ------------------------------------------------------------- the ReBeL value net --
+    //
+    // `PLAN.md` item 9. ReBeL's PBS value net (`py/duel52/rebel/valuenet.py`) is this
+    // network's trunk and value head with two belief projections added before the `relu`:
+    //
+    //     e = trunk(x)                                        embed
+    //     z = W_v1·e + b_v1  +  W_s·s_self  +  W_o·s_opp      pre + proj_self + proj_opp
+    //     v = tanh(W_v2·relu(z) + b_v2)                       finish
+    //
+    // The search calls the four pieces separately — `embed` and `pre` once per leaf row per
+    // solve, the projections once per public leaf per CFR iteration — so they are exposed
+    // separately rather than as one forward pass. With both summaries zero this is exactly
+    // the AlphaZero value head, the identity `test_value_equals_az_value_at_init` relies on.
+
+    /// The trunk output's width: the length of one embedding.
+    pub fn embed_width(&self) -> usize {
+        self.weights.arch.width
+    }
+
+    /// The value head's hidden width: the length of a `pre` or projection output.
+    pub fn value_hidden(&self) -> usize {
+        self.weights.arch.value_hidden
+    }
+
+    /// Embed `n` observations: `out` receives `n × width`, row-major.
+    ///
+    /// The lane network goes through [`LaneBody::trunk_batch`], in chunks of the scratch's
+    /// capacity — bit-identical per row to the single-row trunk, and several times faster.
+    pub fn embed_batch(&self, xs: &[f32], n: usize, out: &mut [f32], scratch: &mut BatchScratch) {
+        let arch = &self.weights.arch;
+        let (od, w) = (arch.obs_dim, arch.width);
+        assert_eq!(xs.len(), n * od, "observation batch is the wrong length");
+        assert_eq!(out.len(), n * w, "embedding buffer is the wrong length");
+        if let (Some(lane), Some(batch)) = (&self.lane, scratch.lane.as_mut()) {
+            let mut lo = 0;
+            while lo < n {
+                let bs = (n - lo).min(scratch.cap);
+                lane.trunk_batch(&self.weights, &xs[lo * od..(lo + bs) * od], bs, batch);
+                for b in 0..bs {
+                    lane.pooled_from_batch(batch, b, &mut out[(lo + b) * w..(lo + b + 1) * w]);
+                }
+                lo += bs;
+            }
+            return;
+        }
+        for row in 0..n {
+            let x = &xs[row * od..(row + 1) * od];
+            self.trunk(x, &mut scratch.row);
+            out[row * w..(row + 1) * w].copy_from_slice(&scratch.row.h);
+        }
+    }
+
+    /// One embedding through the single-row trunk — the path [`Self::embed_batch`] must match
+    /// bit for bit, kept for the test that says so.
+    pub fn embed_one(&self, x: &[f32], out: &mut [f32], scratch: &mut Scratch) {
+        if let Some(lane) = &self.lane {
+            let s = scratch.lane.as_mut().expect("a lane evaluator builds a lane scratch");
+            lane.trunk(&self.weights, x, s);
+            out.copy_from_slice(LaneBody::pooled(s));
+            return;
+        }
+        self.trunk(x, scratch);
+        out.copy_from_slice(&scratch.h);
+    }
+
+    /// `out = W_v1·e + b_v1`, `value_hidden` long: the value head's pre-activation, before
+    /// any belief term is added.
+    pub fn value_pre(&self, e: &[f32], out: &mut [f32]) {
+        let (w, i) = (&self.weights.params, self.value_index());
+        matvec(&w[i.0], Some(&w[i.1]), e, self.weights.arch.width, out);
+    }
+
+    /// `out = W·s` for the belief projection over the scored player's own information sets
+    /// (`own = true`, `w_self`) or the opponent's (`w_opp`). Zero for a checkpoint without a
+    /// belief head, which is what makes an AlphaZero checkpoint a ReBeL net at epoch 0.
+    pub fn belief_proj(&self, own: bool, s: &[f32], out: &mut [f32]) {
+        match &self.weights.belief {
+            Some(b) => {
+                let m = if own { &b.w_self } else { &b.w_opp };
+                matvec(m, None, s, self.weights.arch.width, out);
+            }
+            None => out.fill(0.0),
+        }
+    }
+
+    /// `tanh(W_v2·relu(z) + b_v2)` — or linear, for a linear head.
+    pub fn value_finish(&self, z: &[f32]) -> f32 {
+        let (w, i) = (&self.weights.params, self.value_index());
+        let mut acc = w[i.3][0];
+        for (&wj, &zj) in w[i.2].iter().zip(z.iter()) {
+            acc += wj * zj.max(0.0);
+        }
+        if self.weights.linear_value {
+            acc
+        } else {
+            acc.tanh()
+        }
+    }
+
+    /// Whether this checkpoint carries a trained belief head (`learner=rebel`).
+    pub fn has_belief(&self) -> bool {
+        self.weights.belief.is_some()
+    }
+
+    /// `(value1.weight, value1.bias, value2.weight, value2.bias)` positions, for either
+    /// architecture: both put the four value tensors last in [`Arch::params`].
+    fn value_index(&self) -> (usize, usize, usize, usize) {
+        let n = self.weights.params.len();
+        (n - 4, n - 3, n - 2, n - 1)
     }
 }
 
@@ -365,6 +477,8 @@ impl MlpEvaluator {
 pub struct BatchScratch {
     lane: Option<LaneBatchScratch>,
     row: Scratch,
+    /// Rows the lane buffers hold, so [`MlpEvaluator::embed_batch`] can chunk a longer batch.
+    cap: usize,
 }
 
 impl Evaluator for MlpEvaluator {

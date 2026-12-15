@@ -438,6 +438,135 @@ it wins its games needs an ablation.
 .venv/bin/python -m duel52.rebel summary --sweep-dir runs/rebel-sweep
 ```
 
+### F9.3: ReBeL plays any ruleset, from a `.d52nn`, and the Rust search is the Python one
+
+`PLAN.md` item 9, branch `rebel-rust`, 2026-12-13. Two changes, which together make a ReBeL
+net an agent like any other: `rebel:<path>` in `play`, `match`, `ladder`, `analyze`,
+`sandbox` and `--hint`.
+
+**The search is ported to Rust** (`engine/src/rebel.rs`), and the trainer exports its value
+net as a `.d52nn` (`learner=rebel`, the two belief projections appended, and the search it
+was trained with in `rebel_search=`). The Python solver stays for training. They are held
+together by `py/tests/test_rebel_parity.py`: identical roots, the **tree equal index for
+index**, and CFR's strategies and root values compared on canonical, base and `two-choose`,
+both trunks, depths 1 and 2. Root values agree to ~1e-7. Strategies agree to 2e-4 at 12
+iterations but drift apart with more. That drift is CFR rather than the port: perturbing
+Python's *own* leaf values by 1e-7 moves its σ at iteration 64 by up to 0.06, the same as the
+Rust/Python gap there, because regret matching divides near-zero regrets by their sum.
+
+Speed, one solve, K = 16, 64 iterations, the shipped lane `128 × 6`, 8-core laptop:
+
+| position | worlds | leaf rows | Python (torch, 8 threads) | Rust, 1 thread | Rust, 8 threads |
+|---|---:|---:|---:|---:|---:|
+| 30 random actions in, depth 1 | 4,992 | 1,880 | 0.11 s | 0.13 s | 0.06 s |
+| 60 in, depth 1 | 4,976 | 871 | 0.08 s | 0.09 s | 0.05 s |
+| 60 in, depth 2 | 77,424 | 15,888 | **0.69 s** | 1.72 s | 0.96 s |
+
+At depth 1 Rust is the faster of the two. At depth 2 the leaf embedding dominates, and torch's
+BLAS beats the engine's kernels. That costs play nothing at the sweep's depth, and is the place
+to look if depth 2 becomes the setting.
+
+**The shared deck needed a different root, not a different algorithm.** ReBeL's only
+split-deck assumption was in sampling: it pairs every one of the actor's K hypotheses with
+every one of the opponent's, which needs the two halves to be independent. In the split
+variants they are, since each player's hidden cards come from their own colour deck. In
+`base` they draw on one deck. `GameState::splice_world` keeps a pair only when the deck can
+hold both halves, deals the cards neither half places from what is left, and weights the
+world so the grid estimates the uniform distribution over consistent worlds; the split case is
+the same formula with a constant weight. The actor's true information set is always one of
+the worlds. Measured at K = 16 over 40 base positions reached by random play:
+
+| stage | positions | pairs kept, of K² | effective sample size / kept |
+|---|---:|---:|---:|
+| < 30 actions in | 9 | 0.91 | 0.60 |
+| 30–70 | 9 | 0.61 | 0.46 |
+| 70–120 | 22 | 0.43 | 0.63 |
+| all | 40 | 0.58 (min 0.15) | 0.58 (min 0.22) |
+
+So a late base root carries roughly a quarter of the effective worlds of a split root at the
+same K. ⚠️ [ASSUMED] The weight is exact for the actor's hypotheses and approximate for the
+opponent's, which are drawn from the actor's view and not the public one. What that biases
+**has not been measured**. On a ruleset that small (Leduc), an exact `propagate` root would
+price it.
+
+Smoke checks, not findings: an *untrained* export (the AlphaZero value head with zero belief
+projections) scores 19/20 against `random` on canonical rules and 20/20 on `base`, at
+`k:4,iters:16`. `rebel_plays_every_registered_ruleset` plays every file in `configs/rules/`
+from both seats, and ReBeL is in `phase2_no_agent_reads_hidden_information`'s roster.
+
+```bash
+.venv/bin/python -m duel52.rebel export --run-dir runs/rebel-sweep/baseline     # → ckpt/epochN.d52nn
+./target/release/duel52 match --a rebel:runs/rebel-sweep/baseline/ckpt/epoch70.d52nn \
+    --b netmcts:models/duel52-split-az-32c24h.d52nn@256 --games 100
+.venv/bin/python -m pytest py/tests/test_rebel_parity.py -q
+```
+
+### F9.4: three hours of ReBeL on `base` draw level with AlphaZero at 256 sims; on `traps` they reach 0.31
+
+`PLAN.md` item 9, open question 4, branch `rebel-rust`, 2026-12-13, on a 12-core Apple M6
+laptop. F9.1's `baseline` recipe (depth 1, K = 16, 64 linear-CFR iterations, `encoding_slots
+= 21`), each run warm-started from the AlphaZero checkpoint of its own ruleset and measured
+against that checkpoint. `configs/rebel/base-3h.toml` (`seed = 32`, **4 actors**) on
+`configs/rules/base.toml` from `base-az-32c24h`; `configs/rebel/traps-3h.toml` (`seed = 33`,
+**8 actors**, the machine to itself for its last ~2 h) on `two-blast-four-bomb` from
+`traps-az-32c24h`. 3 hours of training each.
+
+| run | epochs | solves (examples) | self-play games | final, 100 games vs own AZ@256 |
+|---|---:|---:|---:|---:|
+| `rebel-base-3h` | 100 | 602,336 | 4,296 | **0.535 ± 0.093** (W53 L46 D1) |
+| `rebel-traps-3h` | 144 | 1,057,536 | 7,880 | 0.320 ± 0.092 (W32 L68) |
+
+The finals are the trainer's own match (Python harness, seat-paired deals from `700000001`).
+Checkpoint curves, 32 games each: base 0.03 → 0.16 → 0.13 → 0.16 → 0.28 → 0.41 → 0.38 →
+0.16 → 0.45 → 0.31 → 0.48 at epochs 0–100; traps 0.03 → 0.19 → 0.19 → 0.22 → 0.25 → 0.19 →
+0.25 → 0.25 → 0.09 → 0.13 → 0.34 → 0.30 → 0.20 → 0.30 at epochs 0–130. Traps plateaued by
+epoch ~40 with nearly twice base's data. Replayed over 100 games in the engine (`duel52 match
+--seed 700000001`), traps' epochs 60 / 100 / 110 / 144 score 0.28 / 0.30 / 0.29 / 0.31, so no
+earlier checkpoint was better.
+
+**Against more AlphaZero search, ReBeL held fixed** (100 games each, `duel52 match --seed
+700000001 --threads 6`, the same deals at every budget, ReBeL at the search it trained with):
+
+| AlphaZero sims | `rebel-base-3h` epoch 100 | `rebel-traps-3h` epoch 144 |
+|---:|---:|---:|
+| 256 | 0.47 ± 0.10 | 0.31 ± 0.09 |
+| 512 | 0.29 ± 0.09 | 0.28 ± 0.09 |
+| 1024 | 0.33 ± 0.09 | 0.26 ± 0.09 |
+| 2048 | 0.29 ± 0.09 | **0.18 ± 0.08** |
+
+On base, AlphaZero's search from 256 to 512 is worth about 0.18. Past 512 the base score is
+flat within noise. On traps the score falls slowly and steadily, and only 2048 sits clearly
+below 256. The engine's 0.47 at 256 agrees with the trainer's 0.535 within their intervals.
+
+What this does and does not say:
+
+- **ReBeL on `base` is competitive with `base-az-32c24h` at equal-ish compute after three
+  laptop hours**, where F9.1's split run reached 0.29 in two. That is the first ReBeL agent to
+  draw level with an AlphaZero checkpoint here. ⚠️ The base AlphaZero agent may simply be
+  weaker on its own rules than `split-az-32c24h` is on split, so this is not evidence that
+  ReBeL suits the shared deck better. Read it as "level at 256", nothing more.
+- ⚠️ **"Equal" is in sims, not seconds.** ReBeL's search is fixed at depth 1 / K = 16 / 64
+  iterations. No ReBeL budget was swept, so the table measures AlphaZero's scaling against a
+  fixed opponent, not the two methods' scaling against each other.
+- **Traps is the harder ruleset for this recipe, and data is not what limits it.** It had
+  1.8× base's examples and stalled at ~0.3 from epoch 40. A depth-1 solve sees one decision of
+  lookahead, and three trap ranks instead of one make a face-down card's value depend on
+  attacks that land later than that. [ASSUMED] that is the reason. Depth 2 on traps is the test.
+- The witness bounds: base's final implies nothing about ReBeL (ε(AZ) ≥ 0.07, lower end 0).
+  Traps implies ε(ReBeL) ≥ 0.36.
+
+Analysis corpora (200 ReBeL self-play games each, from `900000001`) are in
+`analysis/rebel-base-3h` and `analysis/rebel-traps-3h`. Those documents have no AlphaZero
+column yet.
+
+```bash
+.venv/bin/python -m duel52.rebel run --config configs/rebel/base-3h.toml  --run-dir runs/rebel-base-3h
+.venv/bin/python -m duel52.rebel run --config configs/rebel/traps-3h.toml --run-dir runs/rebel-traps-3h
+./target/release/duel52 match --config configs/rules/base.toml \
+    --a rebel:runs/rebel-base-3h/ckpt/epoch100.d52nn \
+    --b netmcts:models/duel52-base-az-32c24h.d52nn@512 --games 100 --seed 700000001 --threads 6
+```
+
 ### F4.9: rented cores bought +190 Elo, and the run confounded depth with compute
 
 `configs/train-24h-32c.toml`, split, `encoding_slots = 21`, `run.seed = 30000000`, **24 hours
