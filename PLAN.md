@@ -27,7 +27,7 @@ when agent strength is the thing blocking a question, and right now it mostly is
 | 5. Extract the insight | Started early, partly banked, and now the critical path |
 | 6. Verification | Not started |
 | 7. R-NaD | Built beside AlphaZero and tested on the laptop (`base-rnad-3h` shipped); the three-hour GPU run is next. Item 8 |
-| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h; next a longer `baseline`. Item 9 |
+| 9. ReBeL | First sweep done (F9.1): 0.290 ± 0.081 vs `split-az-32c24h@256` after 2 h. Longer run done (F9.2): 0.431 ± 0.049 after 10 h; next depth. Item 9 |
 
 ## What is done
 
@@ -727,12 +727,37 @@ What was built, and the calls made:
 Answered by the sweep: the value net does learn to read the belief summaries with uniform
 roots (projection norms 0 → 8.8 / 10.5 in `baseline`). Open, in order:
 
-1. **A longer `baseline`** — still climbing at epoch 50 and data-starved; the cheapest next
-   result is the same config for 8 h, resumed from `runs/rebel-sweep/baseline`.
+1. ~~A longer `baseline`~~ **Done 2026-12-13** (`FINDINGS.md` F9.2, `runs/rebel-d1k16-10h`):
+   0.431 ± 0.049 against `split-az-32c24h@256` at 10 h, possibly flat since about epoch 300. A 3 × 3
+   grid over test-time K and AlphaZero's simulations (`analysis/rebel-vs-alphazero-grid-d1k16-10h.md`)
+   shows no established gain from K, which leaves depth as the search setting to test. The depth
+   ladder below should use these weights (epoch 430) rather than `baseline`'s.
 2. **Depth at equal data**: `baseline`'s final net searched at depth 2, and `depth2`'s at
    depth 1, both against `split-az-32c24h@256`; and depth 2 at 256 CFR iterations, to test
    whether its 37% mixed roots are an unconverged solve.
 3. Belief propagation for Duel 52, if Leduc's `propagate`-vs-`uniform` gap holds up.
+
+**Parked 2026-12-13: the depth ladder** (the first half of open item 2, widened). `baseline`'s
+epoch-78 weights, no retraining, searched deeper at test time against `split-az-32c24h` at @64,
+@256 and @1024. Not started; waiting on the owner's go-ahead.
+
+- **Cells**, 200 games each (about ±0.07), same deals throughout: K = 16 at depths 1 and 2;
+  K = 4 at depths 1, 2 and 3 (depth 3 only fits at K = 4, so it needs its own shallow
+  controls); and depth 2, K = 16 with 256 CFR iterations, against @256 only, as a convergence
+  check. Estimated 10-13 h on the laptop, or 5-6 h without the K = 4 cells.
+- **Set `env.sample_leaf = false`**, so every decision gets a fresh solve. With reuse on, a
+  depth-2 agent often plays its second move from the old tree with one decision of lookahead.
+- **To build**: a resumable `depth-ladder` command over `evaluate.match`, which already takes
+  the search settings from a config separate from the weights; and a world cap that drops an
+  oversized depth-3 solve to depth 2 and reports how often.
+- **Solve time**, one thread, 64 iterations, 12 positions: depth 1 K = 16 0.1 s; depth 2
+  K = 16 2.1 s (4.7 s at 256 iterations); depth 3 K = 4 3.2 s with 1 of 12 skipped as too big;
+  depth 4 K = 2 6.0 s with 5 of 12 skipped.
+- **Pilot** (first deal seed 710000001): depth 1, K = 16, 60 games each, tree reuse on:
+  0.467 ± 0.114 vs @16, 0.408 ± 0.106 vs @64, 0.400 ± 0.119 vs @256. Depth 2, K = 16, reuse
+  off, 16 games: 0.438 ± 0.122 vs @64. Too few games to separate the depths.
+- Depth counts unforced decisions by either player, so from the start of a turn depth 3 is
+  roughly the mover's own three actions.
 
 ## Held in reserve
 

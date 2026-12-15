@@ -1,0 +1,77 @@
+# ReBeL, depth 1, K = 16: the sweep's `baseline` (FINDINGS.md F9.1, 2 h) continued for 8 more
+# hours. Same learner settings; only the clock, the actor count and the matches changed.
+# It needs baseline's saved state in the run directory first:
+#
+#   mkdir -p runs/rebel-d1k16-10h
+#   cp runs/rebel-sweep/baseline/{state.pt,log.jsonl} runs/rebel-d1k16-10h/
+#   caffeinate -is .venv/bin/python -m duel52.rebel run \
+#       --config configs/rebel/duel52-d1k16-8h.toml --run-dir runs/rebel-d1k16-10h --resume
+#
+# The same last command continues an interrupted run. (Do not repeat the cp: it would rewind.)
+
+seed = 1
+decrease_lr_every = 400
+decrease_lr_times = 2
+grad_clip = 5.0
+train_gen_ratio = 4.0
+loss = "huber"
+max_epochs = 10000               # run.hours stops first
+create_validation_set_every = 100
+task = "selfplay"
+
+[optimizer]
+classname = "Adam"
+kwargs = { lr = 3e-4 }
+
+[env]
+game = "duel52"
+rules_file = "configs/rules/canonical.toml"
+encoding_slots = 21
+particles = 16
+random_action_prob = 0.25
+sample_leaf = true
+belief_mode = "uniform"
+
+[env.subgame_params]
+num_iters = 64
+max_depth = 1
+use_cfr = true
+linear_update = true
+
+[selfplay]
+network_sync_epochs = 1
+dump_dataset_every_epochs = 0
+cpu_gen_threads = 8              # baseline: 6
+solves_per_shard = 32
+
+[model]
+name = "lane"
+init_from = "models/duel52-split-az-32c24h.d52nn"
+
+[data]
+train_epoch_size = 33792         # what the sweep's bench gave baseline
+train_batch_size = 32
+
+[replay]
+capacity = 60000
+
+[eval]
+opponent = "netmcts:models/duel52-split-az-32c24h.d52nn@256"
+games = 100                      # baseline: 32 at every checkpoint; now 100 at every third
+every_checkpoints = 3
+final_games = 400                # the first 100 are the games of F9.1's final match
+workers = 2
+progress_opponent = ""           # ismcts:200 has scored 1.000 since epoch 10
+progress_games = 0
+seed = 700000001
+
+[analysis]
+dataset = "rebel-sweep"
+games = 200
+first_seed = 900000001
+
+[run]
+hours = 10.0                     # includes the 2 h already in baseline's state
+name = "d1k16-10h"
+device = "auto"
+checkpoint_every = 10

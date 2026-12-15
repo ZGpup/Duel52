@@ -653,6 +653,8 @@ names in TOML; `py/duel52/rebel/config.py` lists what differs and why.
     --checkpoint runs/rebel-leduc/ckpt/epoch40.torchscript                       # exact, Leduc only
 ./target/release/duel52 analyze --from-records <selfplay.jsonl> --agent-name rebel-x --dataset d
 .venv/bin/python -m duel52.rebel h2h --sweep-dir runs/rebel-sweep   # ReBeL vs AlphaZero, same games
+.venv/bin/python -m duel52.rebel.grid --run-dir runs/rebel-d1k16-10h \
+    --ks 8,16,32 --sims 64,256,1024 --games 400    # one checkpoint, K x AlphaZero sims; resumable
 ```
 
 `h2h` writes `analysis/rebel-vs-alphazero.{md,html}` from the recorded matches: each final match

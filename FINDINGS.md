@@ -314,6 +314,58 @@ about that distinction since the first flip-timing curve and should stay careful
 These are findings about the instrument rather than the game, kept because they decide what to
 do next.
 
+### F9.2: ten hours of ReBeL reach 0.43 against `split-az-32c24h@256`, and it still hides its cards twice as long
+
+`configs/rebel/duel52-d1k16-8h.toml`: F9.1's `baseline` resumed from epoch 79 and trained for 8
+more hours on 2026-12-13 (10 h in all, epoch 430, ~3.65M solves), depth 1, K = 16, `seed = 1`,
+8 actor processes on a 10-core M5. Learner settings unchanged; only the actor count and the
+match sizes moved. Matches are seat-paired on deals from seed `700000001`, opponent SHA-256
+`59f1fa48…28fecf`.
+
+**The final checkpoint scores 0.431 ± 0.049** (W171 L226 D3, 400 games), against `baseline`'s
+0.290 ± 0.081 over 100. Every checkpoint match, 100 games on the same deals as `baseline`'s final,
+scored above 0.290: 0.35, 0.36, 0.31, 0.39, 0.43, 0.33, 0.41, 0.45, 0.47, 0.45, 0.46, 0.48 at
+epochs 90 to 420. ⚠️ The final checkpoint itself scored only 0.370 on those 100 deals, +0.080 ±
+0.112 over `baseline`, and 0.452 on the other 300. The gain rests on the run of checkpoints and
+the larger match, not on that one pairing. Scores are flat from about epoch 300 to within this
+noise, so a plateau is possible and not established.
+
+**Search budget on both sides** (same weights, 400 games a cell, same deals):
+
+| ReBeL \ AlphaZero | @64 | @256 | @1024 |
+|---|---:|---:|---:|
+| K = 8 | 0.446 ± 0.047 | 0.451 ± 0.045 | 0.306 ± 0.042 |
+| K = 16 (trained) | 0.499 ± 0.048 | 0.431 ± 0.049 | 0.311 ± 0.046 |
+| K = 32 | 0.504 ± 0.045 | 0.446 ± 0.047 | 0.347 ± 0.045 |
+
+- AlphaZero gains from simulations: @256 → @1024 costs ReBeL 0.121 ± 0.036, pooled over K.
+- **No gain from K is established**: K = 8 → 32 is +0.031 ± 0.038 pooled, for a solve 7x dearer
+  (0.025 s → 0.17 s). F9.1's poor `k32` run was about training data, not test-time K.
+- K = 16 and @256 cost about the same time per game (~4.4 s a side, estimated from the match
+  timings), so 0.431 is also roughly the equal-time score.
+- **Witness bound**: this ReBeL's exploitability is at least 0.38 at K = 16 (0.285 at the
+  interval's lower end), from the @1024 cell.
+
+**Concealment survives parity.** F9.1 left open whether ReBeL's longer hiding was only a weaker
+agent's habit. Pooled over 3,600 games it keeps a flipped card face-down for 1.06 of its own turns
+against AlphaZero's 0.48, and 23% of its played cards are hidden at turn start against 13%. Both
+are significant in all nine cells, in ReBeL's 1,483 wins (1.02 against 0.53), in its self-play
+(0.99 against AlphaZero's 0.53), and at K = 16 against @64, where the score is 0.499 and there is no
+scoreline to confound it. Neither moves with K or the opponent's budget. It also declares 0.46
+pairs a game against 0.09, now significant in its wins too. ⚠️ This is a difference between two
+agents, **not evidence that hiding is right**: ReBeL hides slightly *less* in its wins than in its
+losses, and no ablation has been run.
+
+**Withdrawn**: the 2-hour notes' observation that ReBeL peeks mostly at its own cards (29% at the
+opponent's). At 10 hours it is 71%, against AlphaZero's 67%.
+
+```bash
+mkdir -p runs/rebel-d1k16-10h && cp runs/rebel-sweep/baseline/{state.pt,log.jsonl} runs/rebel-d1k16-10h/
+.venv/bin/python -m duel52.rebel run --config configs/rebel/duel52-d1k16-8h.toml \
+    --run-dir runs/rebel-d1k16-10h --resume                                        # 8 h
+.venv/bin/python -m duel52.rebel.grid --run-dir runs/rebel-d1k16-10h               # 1.8 h
+```
+
 ### F9.1: two hours of ReBeL reach 0.29 against `split-az-32c24h@256`, and data beat search per decision
 
 `PLAN.md` item 9, branch `rebel`. `configs/rebel/sweep.toml` on `configs/rebel/duel52_sp.toml`:

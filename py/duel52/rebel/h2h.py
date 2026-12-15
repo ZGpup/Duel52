@@ -601,12 +601,14 @@ def html_table(t: Tbl) -> str:
 TITLE = "Duel 52 — ReBeL against AlphaZero, head to head"
 
 
-def render(secs: List[Sec], notes: Optional[str], matches: List[Match], out: Path) -> List[Path]:
+def render(secs: List[Sec], notes: Optional[str], matches: List[Match], out: Path, title: str = TITLE,
+           lead: Optional[str] = None, method: Optional[str] = None) -> List[Path]:
+    """Write ``out``.md and .html. ``grid.py`` passes its own ``title``, ``lead`` and ``method``."""
     when = f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}"
     src = ", ".join(f"`{m.path}`" for m in matches)
-    lead = (f"Generated {when} by `python -m duel52.rebel h2h` from the recorded matches ({src}). "
+    lead = lead or (f"Generated {when} by `python -m duel52.rebel h2h` from the recorded matches ({src}). "
             "Regenerate rather than edit; the notes at the top are hand-written and dated.")
-    method = ("Each row is the same games seen from both sides: ReBeL's value, AlphaZero's value, and the "
+    method = method or ("Each row is the same games seen from both sides: ReBeL's value, AlphaZero's value, and the "
               "difference ReBeL − AlphaZero with a 95% interval from resampling deals (2,000 resamples). "
               "✱ marks an interval that excludes 0; pp = percentage points. *AZ self-play* is AlphaZero "
               "playing itself — the reference for which side moved away from normal play: the 600-game "
@@ -615,7 +617,7 @@ def render(secs: List[Sec], notes: Optional[str], matches: List[Match], out: Pat
               "self-play* is the ReBeL baseline's final checkpoint playing itself (its 200-game "
               "analysis corpus and records): a trait it shows there as well is ReBeL's own style, one "
               "that appears only against AlphaZero is a response to the opponent.")
-    md = [f"# {TITLE}", "", lead, ""]
+    md = [f"# {title}", "", lead, ""]
     if notes:
         md += [notes, "", "---", ""]
     md += [method, "", "## Contents", ""]
@@ -643,12 +645,12 @@ def render(secs: List[Sec], notes: Optional[str], matches: List[Match], out: Pat
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(TITLE)}</title>
+<title>{html.escape(title)}</title>
 <style>{_STYLE}</style>
 </head>
 <body>
 <main>
-<h1>{html.escape(TITLE)}</h1>
+<h1>{html.escape(title)}</h1>
 <p>{_inline_rich(lead)}</p>
 {notes_html}
 <p class="note">{_inline_rich(method)} <strong>Click a column heading</strong> to sort.</p>
